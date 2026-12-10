@@ -1,27 +1,32 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { Header } from "@/lib/ui/Brand";
 
 export function LoginForm({ next }: { next: string }) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true); setError(null);
-    const { error } = await supabaseBrowser().auth.signInWithPassword({ email: email.trim(), password });
-    if (error) {
+    setBusy(true); setError(null); setOpening(false);
+    try {
+      const { error } = await supabaseBrowser().auth.signInWithPassword({ email: email.trim(), password });
+      if (error) {
+        setBusy(false);
+        setError(error.message.includes("Invalid login") ? "Email hoặc mật khẩu không đúng." : error.message);
+        return;
+      }
+      setOpening(true);
+      // Tải hẳn trang mới để server đọc cookie phiên vừa tạo.
+      window.location.assign(next);
+    } catch {
       setBusy(false);
-      setError(error.message.includes("Invalid login") ? "Email hoặc mật khẩu không đúng." : error.message);
-      return;
+      setError("Không kết nối được máy chủ đăng nhập. Kiểm tra mạng rồi thử lại.");
     }
-    router.replace(next);
-    router.refresh();
   }
 
   return (
@@ -39,7 +44,7 @@ export function LoginForm({ next }: { next: string }) {
             <input className="field" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
           {error && <p className="rounded-lg border border-crimson-light/40 bg-crimson/20 p-3 text-sm">{error}</p>}
-          <button className="btn-gold mt-2" disabled={busy}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
+          <button className="btn-gold mt-2" disabled={busy}>{opening ? "Đang mở bàn DM…" : busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
         </form>
       </main>
     </>
