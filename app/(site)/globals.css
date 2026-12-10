@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #09080d;
+  --color-obsidian-light: #13111c;
+  --color-obsidian-card: #171422;
+  --color-gold: #d9a441;
+  --color-gold-light: #f2cb75;
+  --color-gold-dark: #a67723;
+  --color-crimson: #9e1b32;
+  --color-crimson-light: #c82843;
+  --color-parchment: #f5ecd7;
+  --color-parchment-muted: #c8bca4;
+  --font-display: var(--font-playfair), "Playfair Display", Georgia, serif;
+  --font-serif: var(--font-playfair), "Playfair Display", Georgia, serif;
+  --font-sans: var(--font-vietnam), "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+html { color-scheme: dark; }
+body {
+  min-height: 100dvh;
+  color: var(--color-parchment);
+  background:
+    radial-gradient(80% 50% at 50% -10%, #d9a44114, transparent 60%),
+    radial-gradient(60% 40% at 85% 30%, #9e1b3214, transparent 60%),
+    #09080d;
+  background-attachment: fixed;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: #d9a44155; color: #fff; }
+
+@utility gold-gradient-text {
+  background: linear-gradient(135deg, #f8df9b, #d9a441 45%, #b57e22);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility glass-panel {
+  backdrop-filter: blur(14px);
+  background: #13111cb8;
+  border: 1px solid #d9a4412e;
+}
+@utility gold-border-glow {
+  box-shadow: 0 0 0 1px #d9a44140, 0 12px 40px -12px #d9a4412e;
+}
+
+@layer components {
+  .btn-gold {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold-dark via-gold to-gold-light px-6 py-3 font-semibold text-obsidian shadow-[0_0_32px_rgba(217,164,65,0.35)] transition hover:scale-[1.02] disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-gold/45 bg-crimson/25 px-6 py-3 font-medium text-parchment backdrop-blur-md transition hover:border-gold hover:bg-crimson/40 disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-quiet {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-gold/20 px-3 py-1.5 text-sm text-parchment-muted transition hover:border-gold/60 hover:text-gold-light disabled:pointer-events-none disabled:opacity-40;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-crimson-light/50 px-3 py-1.5 text-sm text-crimson-light transition hover:bg-crimson/30 hover:text-parchment disabled:pointer-events-none disabled:opacity-40;
+  }
+  .pill {
+    @apply inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-4 py-1.5 text-xs uppercase tracking-[0.22em] text-gold-light;
+  }
+  .field {
+    @apply w-full rounded-xl border border-gold/20 bg-obsidian/80 px-4 py-3 text-parchment outline-none transition placeholder:text-parchment-muted/50 focus:border-gold/70 focus:ring-2 focus:ring-gold/20;
+  }
+  .card {
+    @apply rounded-2xl border border-gold/15 bg-obsidian-card;
+  }
+  .eyebrow {
+    @apply text-xs uppercase tracking-[0.3em] text-gold/80;
+  }
+}
