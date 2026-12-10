@@ -13,6 +13,8 @@ import { DuplicateError, type Profile, type RoomRow, type SeatOp, type SeatRow, 
 
 export const ONLINE_MS = 45_000;
 const MAX_RETRIES = 20;
+/** Chỉ ghi last_seen khi giá trị cũ đã cũ hơn mức này (ngưỡng online là ONLINE_MS, nhịp tim client 20 giây). */
+const TOUCH_MS = 10_000;
 const backoff = (attempt: number) => new Promise((r) => setTimeout(r, Math.random() * Math.min(400, 25 * 2 ** attempt)));
 
 export interface Caller {
@@ -45,11 +47,23 @@ function engineOf(room: { scenario_id: string }): ScenarioEngine {
 const validCode = (code: string) => /^\d{8}$/.test(code);
 
 export function createRoomService(store: Store) {
+  /** Phòng + ghế trong một lượt truy vấn. */
   async function load(code: string) {
     if (!validCode(code)) fail("Mã phòng cần gồm 8 chữ số.", 400);
-    const room = await store.getRoom(code);
-    if (!room) fail("Không tìm thấy phòng. Kiểm tra lại mã phòng.", 404, "ROOM_NOT_FOUND");
-    return room!;
+    const got = await store.getRoomWithSeats(code);
+    if (!got) fail("Không tìm thấy phòng. Kiểm tra lại mã phòng.", 404, "ROOM_NOT_FOUND");
+    return got!;
+  }
+
+  /** Áp thao tác ghế lên bản sao trong bộ nhớ, giống hệt những gì commit_room vừa ghi (khỏi đọc lại DB). */
+  function applySeatOp(seats: SeatRow[], op: SeatOp | null | undefined, roomId: string): SeatRow[] {
+    if (!op) return seats;
+    const now = new Date().toISOString();
+    if (op.op === "remove") return seats.filter((s) => s.seat !== op.seat);
+    const at = seats.findIndex((s) => s.seat === op.seat);
+    if (op.op === "release") return seats.map((s, i) => (i === at ? { ...s, token_hash: null, last_seen: null } : s));
+    const row: SeatRow = { room_id: roomId, seat: op.seat, player_name: op.name, token_hash: op.token_hash, joined_at: at >= 0 ? seats[at].joined_at : now, last_seen: now };
+    return at >= 0 ? seats.map((s, i) => (i === at ? row : s)) : [...seats, row];
   }
 
   function assertDm(dm: Profile | null | undefined): Profile {
@@ -68,9 +82,25 @@ export function createRoomService(store: Store) {
    * `work` trả về thao tác ghế (nếu có) và dữ liệu trả cho người gọi.
    */
   async function mutate<T>(code: string, work: (room: RoomRow, seats: SeatRow[], engine: ScenarioEngine) => { seat?: SeatOp | null; value: T; skip?: boolean }) {
+    return serial(code, () => mutateNow(code, work));
+  }
+
+  /**
+   * Xếp hàng các lần ghi của CÙNG một phòng trong instance này: không thử lại vô ích khi nhiều người bấm cùng lúc.
+   * Giữa các instance (Vercel) vẫn dựa vào khóa lạc quan + thử lại bên dưới.
+   */
+  const queues = new Map<string, Promise<void>>();
+  function serial<R>(code: string, fn: () => Promise<R>): Promise<R> {
+    const run = (queues.get(code) ?? Promise.resolve()).then(fn); // hàng đợi không bao giờ reject
+    const tail = run.then(() => {}, () => {});
+    queues.set(code, tail);
+    void tail.then(() => { if (queues.get(code) === tail) queues.delete(code); });
+    return run;
+  }
+
+  async function mutateNow<T>(code: string, work: (room: RoomRow, seats: SeatRow[], engine: ScenarioEngine) => { seat?: SeatOp | null; value: T; skip?: boolean }) {
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-      const room = await load(code);
-      const seats = await store.seats(room.id);
+      const { room, seats } = await load(code);
       const engine = engineOf(room);
       const out = work(room, seats, engine);
       if (out.skip) return { room, seats, value: out.value, version: room.version };
@@ -79,7 +109,7 @@ export function createRoomService(store: Store) {
       if (version !== null) {
         room.version = version;
         room.status = status;
-        return { room, seats: await store.seats(room.id), value: out.value, version };
+        return { room, seats: applySeatOp(seats, out.seat, room.id), value: out.value, version };
       }
       await backoff(attempt); // có người ghi trước: đợi ngẫu nhiên rồi đọc lại
     }
@@ -124,8 +154,8 @@ export function createRoomService(store: Store) {
 
     /** Thông tin công khai cho màn chọn vai. */
     async publicInfo(code: string) {
-      const room = await load(code);
-      const [seats, scenario] = await Promise.all([store.seats(room.id), store.scenario(room.scenario_id)]);
+      const { room, seats } = await load(code);
+      const scenario = await store.scenario(room.scenario_id);
       const engine = engineOf(room);
       const states = seatStates(seats);
       return {
@@ -168,10 +198,12 @@ export function createRoomService(store: Store) {
 
     /** Lấy view; since = version client đang có → trả unchanged nếu chưa đổi. Đồng thời là nhịp tim online. */
     async view(code: string, caller: Caller, since?: number | null) {
-      const room = await load(code);
-      const seats = await store.seats(room.id);
+      const { room, seats } = await load(code);
       const viewer = identify(room, seats, caller);
-      if (viewer.kind === "player") await store.touchSeat(room.id, viewer.seat);
+      if (viewer.kind === "player") {
+        const seen = ms(seats.find((s) => s.seat === viewer.seat)?.last_seen ?? null);
+        if (seen === null || Date.now() - seen >= TOUCH_MS) await store.touchSeat(room.id, viewer.seat);
+      }
       if (since != null && since === room.version) return { unchanged: true as const, version: room.version, roomId: room.id, serverNow: Date.now() };
       return buildView(room, seats, viewer);
     },
@@ -217,9 +249,9 @@ export function createRoomService(store: Store) {
 
     /** Dữ liệu cho trang quản lý phòng của DM. */
     async hub(code: string, dm: Profile | null | undefined) {
-      const room = await load(code);
+      const { room, seats } = await load(code);
       assertOwner(room, dm);
-      const [seats, scenario] = await Promise.all([store.seats(room.id), store.scenario(room.scenario_id)]);
+      const scenario = await store.scenario(room.scenario_id);
       const engine = engineOf(room);
       const states = seatStates(seats);
       return {
@@ -239,7 +271,7 @@ export function createRoomService(store: Store) {
     },
 
     async deleteRoom(code: string, dm: Profile | null | undefined) {
-      const room = await load(code);
+      const { room } = await load(code);
       assertOwner(room, dm);
       await store.deleteRoom(room.id);
       return { ok: true };

@@ -34,6 +34,12 @@ export const supabaseStore: Store = {
   async getRoom(code) {
     return check(await supabaseAdmin().from("rooms").select(ROOM_COLUMNS).eq("code", code).maybeSingle()) as RoomRow | null;
   },
+  async getRoomWithSeats(code) {
+    const row = check(await supabaseAdmin().from("rooms").select(`${ROOM_COLUMNS}, room_seats(*)`).eq("code", code).maybeSingle()) as (RoomRow & { room_seats: SeatRow[] }) | null;
+    if (!row) return null;
+    const { room_seats, ...room } = row;
+    return { room: room as RoomRow, seats: room_seats ?? [] };
+  },
   async insertRoom(row) {
     const res = await supabaseAdmin().from("rooms").insert(row).select(ROOM_COLUMNS).single();
     if (res.error?.code === "23505") throw new DuplicateError("Mã phòng đã tồn tại.");

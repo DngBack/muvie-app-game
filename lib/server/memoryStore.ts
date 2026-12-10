@@ -18,6 +18,10 @@ export function createMemoryStore(seed: { scenarios: ScenarioRow[]; profiles: Pr
       rooms.set(r.id, r);
       return clone(r);
     },
+    async getRoomWithSeats(code) {
+      const r = [...rooms.values()].find((x) => x.code === code);
+      return r ? { room: clone(r), seats: clone(seatRows.filter((s) => s.room_id === r.id)) } : null;
+    },
     async commit(roomId, expected, state, status, seat) {
       const r = rooms.get(roomId);
       if (!r || r.version !== expected) return null;
