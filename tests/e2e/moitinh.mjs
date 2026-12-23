@@ -67,12 +67,23 @@ async function login(email, password) {
 const users = [], codes = new Set();
 async function makeUser(label) {
   const email = `mt-${label}-${tag}@muvie.test`, password = `E2e-${randomBytes(8).toString("hex")}`;
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error) throw error;
-  users.push(data.user.id);
-  const p = await admin.from("profiles").insert({ id: data.user.id, display_name: `MT ${label}`, role: "dm", active: true });
+  // Idempotent khi mạng chập chờn: nếu phản hồi bị mất mà tài khoản đã được tạo thì dùng lại, không để lại tài khoản mồ côi.
+  let id = null;
+  for (let attempt = 0; attempt < 5 && !id; attempt++) {
+    try {
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (data?.user) id = data.user.id; else if (error && attempt === 4) throw error;
+    } catch (e) { if (attempt === 4) throw e; }
+    if (!id) {
+      await sleep(1200);
+      try { id = (await admin.auth.admin.listUsers({ perPage: 200 })).data?.users.find((u) => u.email === email)?.id ?? null; } catch { /* thử lại */ }
+    }
+  }
+  if (!id) throw new Error("không tạo được tài khoản tạm");
+  users.push(id);
+  const p = await admin.from("profiles").upsert({ id, display_name: `MT ${label}`, role: "dm", active: true });
   if (p.error) throw p.error;
-  return { id: data.user.id, cookie: await login(email, password) };
+  return { id, cookie: await login(email, password) };
 }
 async function newRoom(cookie, title = `MT-${tag}`) {
   const r = await api.create(cookie, title);
@@ -225,9 +236,10 @@ try {
   // ================================================================
   section("4. Chấm đáp án (server-side)");
   const K = await roomWith(A.cookie, 2);
-  const chk = (args, who = P(K.tok[1])) => api.check(K.code, who, args);
+  // Khớp đáp án: dùng quyền DM (không bị giới hạn tần suất / không bị buộc đúng ghế). Hành vi của người chơi: mục 4b.
+  const chk = (args, who = D(A.cookie)) => api.check(K.code, who, args);
   const res = async (args) => (await chk(args)).data?.result;
-  await t("kết quả check KHÔNG ghi phòng (version giữ nguyên)", async () => {
+  await t("DM tra cứu check KHÔNG ghi phòng (version giữ nguyên)", async () => {
     const v0 = (await api.view(K.code, P(K.tok[1]))).data.version;
     await chk({ kind: "l1", slot: 1, answer: "Mã Tiểu Quân" });
     eq((await api.view(K.code, P(K.tok[1]))).data.version, v0, "version");
@@ -275,7 +287,7 @@ try {
   await t("kind lạ → 400", async () => eq((await chk({ kind: "nope", slot: 1, answer: "x" })).status, 400, "status"));
   await t("kind = 'constructor' / 'toString' → 400", async () => { eq((await chk({ kind: "constructor", answer: "x" })).status, 400, "ctor"); eq((await chk({ kind: "toString", answer: "x" })).status, 400, "toString"); });
   await t("answer 1 triệu ký tự: không làm sập (bị cắt 200 hoặc 413)", async () => {
-    const r = await http(`/api/rooms/${K.code}/action`, { token: K.tok[1], raw: JSON.stringify({ name: "check", args: { kind: "l1", slot: 1, answer: "a".repeat(1_000_000) } }) });
+    const r = await http(`/api/rooms/${K.code}/action`, { cookie: A.cookie, raw: JSON.stringify({ name: "check", args: { kind: "l1", slot: 1, answer: "a".repeat(1_000_000) } }) });
     ok([200, 413].includes(r.status), `status ${r.status}`);
   });
   await t("ReDoS: chuỗi 150KB ký tự đặc biệt xử lý < 3s", async () => {
@@ -294,11 +306,6 @@ try {
     const txt = (await api.view(K.code, P(K.tok[1]))).text;
     for (const secret of ["Hồng Kim Khuê", "Mã Tiểu Quân", "Hồng Vũ", "trượt băng", "Singapore"]) ok(!txt.includes(secret), `lộ "${secret}"`);
   });
-  await t("NOTE brute-force: 40 lần đoán liên tiếp không bị giới hạn", async () => {
-    const rs = await Promise.all(Array.from({ length: 40 }, (_, i) => chk({ kind: "l1", slot: 1, answer: `thu ${i}` })));
-    const limited = rs.filter((r) => r.status === 429).length;
-    if (!limited) note("check không giới hạn tần suất (0/40 bị 429): người chơi có thể dò đáp án hàng loạt");
-  });
   await t("NOTE từ khóa quá ngắn: sec 5/4 'bi' khớp mọi câu chứa từ 'bi'", async () => {
     const r = await res({ kind: "sec", slot: 5, q: 4, answer: "tôi không thích ai bi lắm" });
     if (r.ok) note("sec 5/4 chấp nhận 'bi' đứng riêng — câu trả lời gần như tùy ý vẫn đúng nếu chứa từ 'bi'");
@@ -306,6 +313,79 @@ try {
   await t("NOTE slot 2/q4 từ khóa 'mất','chết' dễ trúng", async () => {
     const r = await res({ kind: "sec", slot: 2, q: 4, answer: "không biết, đừng hỏi tôi, chết thật" });
     if (r.ok) note("sec 2/4 đúng với câu vô nghĩa chứa 'chết'");
+  });
+
+  // ================================================================
+  section("4b. Cờ tiến độ do server cấp & giới hạn tần suất (check)");
+  const G = await roomWith(A.cookie, 6);
+  const gprog = async (n) => (await api.view(G.code, D(A.cookie))).data.view.players.find((p) => p.slot === n).progress;
+  const gsave = (n, patch) => api.act(G.code, P(G.tok[n]), "save_progress", { patch });
+  const gcheck = (n, args) => api.check(G.code, P(G.tok[n]), args);
+  const gstage = (...keys) => api.act(G.code, D(A.cookie), "update_room", { patch: { stage: { chat: true, ...Object.fromEntries(keys.map((k) => [k, true])) } } });
+  await t("người chơi chấm L1 đúng → SERVER tự ghi name_ok (không cần save_progress)", async () => {
+    const r = await gcheck(1, { kind: "l1", slot: 1, answer: "ma tieu quan" });
+    eq(r.data.result.ok, true, "ok");
+    eq((await gprog(1)).name_ok, true, "name_ok");
+  });
+  await t("chấm đúng lần 2 không ghi thêm (version không đổi)", async () => {
+    const v0 = (await api.view(G.code, D(A.cookie))).data.version;
+    await gcheck(1, { kind: "l1", slot: 1, answer: "Mã Tiểu Quân" });
+    eq((await api.view(G.code, D(A.cookie))).data.version, v0, "version");
+  });
+  await t("chấm sai không ghi gì", async () => {
+    await gcheck(2, { kind: "l1", slot: 2, answer: "sai bét" });
+    eq((await gprog(2)).name_ok, undefined, "name_ok");
+  });
+  await t("chấm đáp án của nhân vật KHÁC → 403, không ghi gì", async () => {
+    eq((await gcheck(2, { kind: "l1", slot: 3, answer: "Trần Vệ" })).status, 403, "status");
+    eq((await gprog(3)).name_ok, undefined, "ghế 3 bị ghi");
+  });
+  await t("giai đoạn chưa mở → 409 (không cho dò đáp án i2/i4/i5 trước)", async () => {
+    for (const a of [{ kind: "l2", slot: 2, answer: "Lưu Sấm" }, { kind: "sec", slot: 2, q: 1, answer: "Lưu Cương" }, { kind: "head", answer: "hoa hồng" }, { kind: "weapon", answer: "giày trượt băng" }])
+      eq((await gcheck(2, a)).status, 409, JSON.stringify(a));
+  });
+  await t("người chơi tự gửi cờ qua save_progress → bị bỏ (name_ok, l2_ok, sec_*, head_ok, weapon_ok, reset_at)", async () => {
+    await gstage("i1", "i2", "i4", "i5");
+    const r = await gsave(3, { name_ok: true, l2_ok: true, sec_1: true, sec_2: true, sec_3: true, sec_4: true, head_ok: true, weapon_ok: true, reset_at: 1, i2_done: true, i4_done: true, i5_done: true, my_note: 1 });
+    eq(r.status, 200, "status");
+    eq(await gprog(3), { my_note: 1 }, "progress");
+  });
+  await t("cổng đáp án: chấm đúng head → mới được ghi i4_done; weapon chưa chấm → i5_done vẫn bị bỏ", async () => {
+    eq((await gcheck(3, { kind: "head", answer: "vườn hồng" })).data.result.ok, true, "head");
+    await gsave(3, { i4_done: true, i5_done: true });
+    const p = await gprog(3);
+    eq([p.head_ok, p.i4_done, p.i5_done], [true, true, undefined], "cờ");
+  });
+  await t("Giao diện 2: l2 + đủ 4 câu bảo mật (server ghi) → i2_done ghi được; thiếu thì không", async () => {
+    await gcheck(4, { kind: "l2", slot: 4, answer: "Tôn Miêu Miêu" });
+    await gcheck(4, { kind: "sec", slot: 4, q: 1, answer: "Tôn Hải" });
+    await gsave(4, { i2_done: true });
+    eq((await gprog(4)).i2_done, undefined, "mới 2/5 cờ mà đã done");
+    await gcheck(4, { kind: "sec", slot: 4, q: 2, answer: "Diệp Kiến Quốc" });
+    await gcheck(4, { kind: "sec", slot: 4, q: 3, answer: "bụi phổi" });
+    await gcheck(4, { kind: "sec", slot: 4, q: 4, answer: "cha mẹ ruột" });
+    await gsave(4, { i2_done: true });
+    eq((await gprog(4)).i2_done, true, "i2_done");
+  });
+  await t("giao diện chưa mở: i3_done / i3_line / final_read bị bỏ", async () => {
+    await gsave(5, { i3_done: true, i3_line: 2, final_read: true, free: 1 });
+    eq(await gprog(5), { free: 1 }, "progress");
+  });
+  await t("DM vẫn đặt được mọi cờ qua set_progress (nút 'mở khóa')", async () => {
+    eq((await api.act(G.code, D(A.cookie), "set_progress", { slot: 5, progress: { name_ok: true, i3_done: true } })).status, 200, "set");
+    eq(await gprog(5), { i3_done: true, name_ok: true }, "progress"); // JSONB sắp xếp khóa
+  });
+  await t("giới hạn tần suất: ≤ 25 lần chấm liên tiếp của 1 thiết bị → bắt đầu nhận 429 RATE_LIMITED; DM và máy khác không bị ảnh hưởng", async () => {
+    const codes = [];
+    for (let i = 0; i < 25; i++) codes.push((await gcheck(6, { kind: "l1", slot: 6, answer: `thử ${i}` })));
+    const limited = codes.filter((r) => r.status === 429);
+    ok(limited.length > 0, `không có 429: ${codes.map((r) => r.status).join(",")}`);
+    eq(limited[0].data.code, "RATE_LIMITED", "code");
+    ok(/thử quá nhanh/.test(limited[0].data.error), limited[0].data.error);
+    ok(codes.slice(0, 10).every((r) => r.status === 200), "10 lần đầu phải bình thường");
+    eq((await gcheck(1, { kind: "l1", slot: 1, answer: "Mã Tiểu Quân" })).status, 200, "máy khác");
+    eq((await api.check(G.code, D(A.cookie), { kind: "head", answer: "hoa hồng" })).status, 200, "DM");
+    note("giới hạn tần suất tính riêng từng instance Vercel (bộ nhớ) — chặn dò tự động, không phải rào tuyệt đối");
   });
 
   // ================================================================
@@ -346,10 +426,6 @@ try {
     const txt = (await api.view(S.code, P(S.tok[1]))).text;
     for (const k of Object.values(S.tok)) ok(!txt.includes(k), "lộ token");
     ok(!/[0-9a-f]{64}/.test(txt), "lộ chuỗi giống sha256");
-  });
-  await t("NOTE người chơi tự ghi cờ tiến độ mà không qua check (tin tưởng client)", async () => {
-    const r = await api.act(S.code, P(S.tok[1]), "save_progress", { patch: { gate_done: true, l1_done: true, ending_unlocked: true } });
-    if (r.status === 200) note("save_progress nhận mọi khóa do client gửi → người chơi có thể bỏ qua câu đố bằng cách tự đặt cờ (đáp án được chấm ở server nhưng kết quả không được bắt buộc)");
   });
   await t("người chơi không dùng được update_room / set_progress (403)", async () => {
     eq((await api.act(S.code, P(S.tok[1]), "update_room", { patch: { stage: { chat: true, final: true } } })).status, 403, "update_room");
@@ -398,11 +474,13 @@ try {
     if (r.status === 500) note("closed_at='not-a-date' trả 500 (RangeError từ toISOString) thay vì 400 — chỉ DM gửi được nên rủi ro thấp");
     if (r.status === 200 && v.data.view.room.closed_at === null) { /* ok */ }
   });
-  await t("đóng phòng → ended; người chơi: save_progress bị từ chối, vẫn xem được, check vẫn chạy", async () => {
+  await t("đóng phòng → ended; người chơi: save_progress bị từ chối, vẫn xem được, check vẫn trả kết quả (không ghi)", async () => {
     eq((await upd({ closed_at: new Date().toISOString() })).data.status, "ended", "ended");
     eq((await api.act(U.code, P(U.tok[1]), "save_progress", { patch: { z: 1 } })).status, 409, "save");
     eq((await api.view(U.code, P(U.tok[1]))).status, 200, "view");
-    eq((await api.check(U.code, P(U.tok[1]), { kind: "head", answer: "hoa hồng" })).status, 200, "check");
+    const ck = await api.check(U.code, P(U.tok[1]), { kind: "l1", slot: 1, answer: "Mã Tiểu Quân" });
+    eq(ck.status, 200, "check"); eq(ck.data.result.ok, true, "kết quả");
+    eq((await api.view(U.code, D(A.cookie))).data.view.players.find((p) => p.slot === 1).progress.name_ok, undefined, "phòng đóng không ghi cờ");
   });
   await t("phòng đã đóng: người lạ không vào được vai mới; người cũ vào lại bằng token", async () => {
     eq((await api.join(U.code, "1", "Người 1", U.tok[1])).status, 200, "vào lại");

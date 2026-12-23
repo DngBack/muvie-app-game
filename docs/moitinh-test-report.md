@@ -24,28 +24,30 @@ Hiệu năng đo được trên bản deploy:
 
 ## 2. Phát hiện cần xử lý
 
-### 2.1 Lỗi hydration React #418 ở trang `/dm` (Bàn của DM): mức trung bình thấp
+### 2.1 Lỗi hydration React #418 ở trang `/dm` (Bàn của DM): mức trung bình thấp — ĐÃ SỬA
 - **Hiện tượng:** console báo `Minified React error #418` khi mở `/dm`. Trang vẫn dùng được vì React tự render lại phía client.
 - **Nghi nguyên nhân (chưa xác nhận):** `fmtTime` ở `app/(site)/dm/Dashboard.tsx:16` gọi `toLocaleString("vi-VN")` ở cả server (UTC) lẫn trình duyệt (múi giờ người dùng), nên chuỗi giờ khác nhau.
 - **Gợi ý sửa:** thêm `timeZone: "Asia/Ho_Chi_Minh"` vào `toLocaleString`, hoặc chỉ định dạng giờ sau khi component mount.
 - **Phạm vi:** chỉ thấy ở `/dm`. Màn người chơi và bảng điều khiển game của DM không có lỗi JS.
 
-### 2.2 `closed_at` sai định dạng làm server trả 500: thấp
+### 2.2 `closed_at` sai định dạng làm server trả 500: thấp — ĐÃ SỬA
 - `update_room` với `closed_at: "not-a-date"` làm `new Date(...).toISOString()` ném `RangeError`, kết quả là HTTP 500 thay vì 400.
 - Chỉ DM gửi được. Phòng không bị hỏng sau đó.
 - **Gợi ý sửa:** kiểm tra `Number.isNaN(Date.parse(...))` rồi `fail(..., 400)` ở `lib/scenarios/moitinh/engine.ts`.
 
-### 2.3 `save_progress` tin cờ do client gửi: trung bình (gian lận)
+### 2.3 `save_progress` tin cờ do client gửi: trung bình (gian lận) — ĐÃ SỬA
 - Người chơi có thể tự gửi `{gate_done: true, name_ok: true, i1_done: true, ...}` mà không qua `check`. Đáp án được chấm ở server nhưng kết quả không được ràng buộc.
 - Server hiện chỉ lọc kiểu và độ dài khóa, không lọc theo danh sách khóa hợp lệ.
-- **Gợi ý sửa:** `check` đúng thì server tự ghi cờ tương ứng, và `save_progress` chặn các khóa `*_ok` / `*_done`.
+- **Đã sửa:** `check` đúng thì **server tự ghi** cờ (`name_ok`, `l2_ok`, `sec_1..4`, `head_ok`, `weapon_ok`). `save_progress` bỏ các khóa đó và `reset_at`; chỉ nhận khóa `i*_line/_read/_done/_attempts` khi giai đoạn đã mở, và `i2_done`/`i4_done`/`i5_done` chỉ khi các cờ cổng tương ứng đã có. DM vẫn đặt được mọi cờ qua `set_progress` (nút "mở khóa").
+- Người chơi chỉ chấm được đáp án của nhân vật mình (l1/l2/sec) và chỉ khi giai đoạn tương ứng đã mở, nên không dò trước được đáp án của người khác hay của giai đoạn sau.
 
-### 2.4 `check` không giới hạn tần suất, và một số từ khóa quá dễ trúng: trung bình thấp
+### 2.4 `check` không giới hạn tần suất, và một số từ khóa quá dễ trúng: trung bình thấp — ĐÃ SỬA phần tần suất, từ khóa để chủ nội dung quyết định
 - 40 lần đoán liên tiếp không có lần nào bị 429, nên người chơi có thể dò đáp án hàng loạt.
 - Từ khóa dễ trúng:
   - Nhân vật 5, câu 4: từ khóa `bi` khớp mọi câu có từ "bi".
   - Nhân vật 2, câu 4: các từ `mất`, `chết`... khớp câu vô nghĩa như "không biết, đừng hỏi tôi, chết thật".
-- **Gợi ý:** giới hạn số lần `check` theo ghế và theo phút, và rà lại từ khóa ngắn trong `lib/scenarios/moitinh/answers.ts`.
+- **Đã sửa (tần suất):** mỗi thiết bị tối đa 15 lần `check` mỗi 60 giây, quá thì trả `429 RATE_LIMITED`; DM không bị giới hạn. Bộ đếm nằm trong bộ nhớ từng instance Vercel nên chỉ là rào chặn dò tự động, không tuyệt đối.
+- **Chưa đổi (quyết định nội dung):** các từ khóa ngắn trong `lib/scenarios/moitinh/answers.ts` (`bi`, `chết`, `mất`...). Sửa có thể làm câu trả lời đúng của người chơi bị chấm sai nên để người viết kịch bản quyết định (có thể dùng tiền tố `$bi` = từ cuối phải là "bi").
 
 ### 2.5 Ghi dồn dập vào một phòng: thấp (chỉ khi cực đoan)
 
