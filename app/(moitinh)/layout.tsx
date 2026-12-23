@@ -11,7 +11,7 @@ const pixel = Tiny5({ subsets: ["latin"], weight: "400", variable: "--font-mt-pi
 const brush = Charm({ subsets: ["vietnamese", "latin"], weight: "400", variable: "--font-mt-brush", display: "swap", preload: false });
 
 export const metadata: Metadata = {
-  title: "Mối Tình Thiên Niên Kỷ — Thiên Hy Niên 2.0",
+  title: "Mối Tình Thiên Niên Kỷ",
   description: "Ứng dụng đồng hành cho kịch bản 《Mối Tình Thiên Niên Kỷ》.",
   robots: { index: false, follow: false },
 };

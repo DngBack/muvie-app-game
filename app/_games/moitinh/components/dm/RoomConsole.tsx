@@ -94,9 +94,11 @@ function Console({
     <div className="dm-body mx-auto min-h-[100dvh] max-w-2xl bg-white text-[var(--dm-ink)]">
       <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-[var(--dm-line)] bg-white/95 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur">
         <a href={`/dm/rooms/${room.invite_code}`} className="px-1 text-xl" aria-label="Về trang quản lý phòng">‹</a>
-        <button onClick={copyCode} className="min-w-0 flex-1 truncate text-left text-[15px]">
-          Thiên Hy Niên 2.0 – Mã khóa lời mời: <b className="font-mono tracking-wider text-[var(--dm-pink)]">{room.invite_code}</b>
-          {copied && <span className="ml-2 text-xs text-emerald-600">đã chép</span>}
+        <button onClick={copyCode} className="flex min-w-0 flex-1 items-baseline gap-2 text-left text-[15px]">
+          {/* Mã phòng luôn hiện đủ; tên game đứng sau và được rút gọn khi màn hình hẹp. */}
+          <span className="shrink-0">Mã khóa lời mời: <b className="font-mono tracking-wider text-[var(--dm-pink)]">{room.invite_code}</b></span>
+          <span className="min-w-0 truncate text-[var(--dm-mute)]">· Mối Tình Thiên Niên Kỷ</span>
+          {copied && <span className="shrink-0 text-xs text-emerald-600">đã chép</span>}
         </button>
         <span className="flex items-center gap-1 text-xs text-[var(--dm-mute)]" title={connected ? 'Realtime đã kết nối' : 'Đang kết nối lại…'}>
           <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'}`} />

@@ -58,7 +58,6 @@ export function EndingCard({
         <div className="relative z-10 flex flex-1 flex-col px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
           <div className="text-center">
             <h1 className="brush-title text-[2.9rem] leading-[1.05]" style={{ transform: 'rotate(-4deg)' }}>Mối Tình<br />Thiên Niên Kỷ</h1>
-            <p className="mt-2 text-xs tracking-[0.4em] text-[#e9d7a8]/70">千禧年之恋</p>
           </div>
 
           <div className="mt-8 rounded bg-black/45 p-4 text-[0.93rem] leading-relaxed text-white/90 backdrop-blur-[2px]">

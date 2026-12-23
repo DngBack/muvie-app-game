@@ -1,5 +1,5 @@
 /**
- * Mối Tình Thiên Niên Kỷ — Thiên Hy Niên 2.0.
+ * Mối Tình Thiên Niên Kỷ.
  * Bản cũ ghi thẳng vào Supabase từ trình duyệt (bảng rooms/room_players + hàm SQL theo khóa).
  * Ở đây cùng dữ liệu được giữ trong state của phòng và đi qua API nền tảng.
  */
