@@ -225,8 +225,8 @@ insert into public.scenarios (id, title, tagline, synopsis, genre, players_label
 ('ganhhatohop', 'Gánh Hát Ô Hợp', 'Một đoàn phim, sáu diễn viên, một giấc mơ Cannes.',
  'Đạo diễn trẻ khai máy bộ phim dài đầu tay. Fan, quảng cáo, đổi vai và những trò chơi diễn xuất — ai sẽ là ngôi sao được yêu thích nhất của đoàn?',
  'Cơ chế', '6 người', 6, '4h', 1.0, '/posters/ganhhatohop.jpg', 20),
-('moitinh', 'Mối Tình Thiên Niên Kỷ', 'Thiên Hy Niên 2.0 — phòng chat OICQ năm ấy vẫn còn sáng đèn.',
- 'Sáu người bạn cũ gặp lại nhau trong phòng chat “Tinh Anh Thiên Hy”. Mật khẩu nhật ký, những câu hỏi bảo mật và một bí mật hai mươi năm chờ được mở khóa.',
+('moitinh', 'Mối Tình Thiên Niên Kỷ', 'Năm 2000, phòng chat vẫn sáng đèn — và sáu mối tình chưa kịp nói lời tạm biệt.',
+ 'Sáu người bạn cũ gặp lại nhau trong phòng chat “Tinh Anh Thiên Hy” của năm thiên niên kỷ. Mỗi người giữ một cuốn nhật ký khóa kín, một mối tình dang dở và những câu hỏi bảo mật không dễ trả lời. Hãy lần theo ký ức để mở khóa bí mật suốt hai mươi năm — và xem ai còn nhớ, ai đã quên.',
  'Khôi phục', '6 người', 6, '4 - 5h', 3.0, null, 30);
 
 notify pgrst, 'reload schema';

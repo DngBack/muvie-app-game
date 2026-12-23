@@ -85,4 +85,13 @@ assert.equal((await one("select title from public.scenarios where id = 'moitinh'
 assert.equal((await one("select title from public.scenarios where id = 'bouquet'")).title, "Mười Năm Tựa Một Bó Hoa", "không đụng kịch bản khác");
 assert.equal((await one("select count(*)::int n from public.rooms")).n, roomsBefore, "migration 0002 không xóa phòng");
 
+// Migration 0003: mô tả mới, chạy lại được, không đụng kịch bản khác
+const desc = await readFile(new URL("../../supabase/migrations/0003_moitinh_description.sql", import.meta.url), "utf8");
+await db.exec(desc);
+await db.exec(desc);
+const mt = await one("select tagline, synopsis from public.scenarios where id = 'moitinh'");
+assert.match(mt.tagline, /Năm 2000/);
+assert.doesNotMatch(mt.tagline + mt.synopsis, /OICQ|đẫm máu/i, "mô tả không còn nhắc tên cũ");
+assert.match((await one("select synopsis from public.scenarios where id = 'bouquet'")).synopsis, /Năm 18 tuổi/, "không đụng kịch bản khác");
+
 console.log("SQL OK");
