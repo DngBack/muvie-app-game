@@ -1,4 +1,4 @@
-# Báo cáo kiểm thử: Mối Tình Đẫm Máu
+# Báo cáo kiểm thử: Mối Tình Thiên Niên Kỷ
 
 - **Môi trường:** https://muvie-app-game.vercel.app (Vercel `sin1`, Supabase thật)
 - **Ngày test:** 2026-12-23
@@ -69,7 +69,7 @@ Số liệu trên đo ở bản deploy khi đó (đã có hàng đợi ghi theo 
 ## 3. Những gì đã được xác nhận là đúng
 
 **Nhận vai và phòng**
-- 5 người vào thì phòng ở `lobby`, người thứ 6 vào thì chat tự mở và phòng sang `playing`. 6 người vào cùng lúc không mất ai.
+- Khi khảo sát (trước thay đổi luồng): người thứ 6 vào thì chat tự mở. **Nay đã đổi:** đủ 6 người vẫn ở `lobby`, người chơi ở màn "Đang tải game…", chỉ khi DM bấm Mở "Phòng chat" thì chat mở và phòng sang `playing`. 6 người vào cùng lúc không mất ai.
 - Tên rỗng, tên dài hơn 40 ký tự, ghế `0`, `7`, `__proto__`, rỗng đều bị từ chối. Body JSON hỏng trả 400, body quá lớn trả 413.
 - 10 máy giành 1 vai thì đúng 1 máy thắng, 9 máy nhận 409.
 - Vào lại cùng máy giữ nguyên token và không tăng version.

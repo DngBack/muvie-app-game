@@ -142,13 +142,17 @@ test("ganhhatohop: fan khởi điểm, trợ lực công khai, online lấy từ
   await rejects(svc.act(code, { dm: dmA }, "room.remove", { seat }), 409, /Giải phóng/);
 });
 
-test("moitinh: đủ 6 người mở chat, tiến độ chỉ mình thấy, chấm sai không ghi phòng, chấm đúng server ghi cờ", async () => {
+test("moitinh: đủ 6 người vẫn chờ DM mở chat, tiến độ chỉ mình thấy, chấm sai không ghi phòng, chấm đúng server ghi cờ", async () => {
   const { svc, store } = setup();
   const { code } = await svc.createRoom(dmA, "moitinh");
   const tokens: string[] = [];
   for (let i = 1; i <= 6; i++) tokens.push((await svc.join(code, String(i), "N" + i)).token);
+  const dm0: any = await svc.view(code, { dm: dmA });
+  assert.equal(dm0.view.room.stage.chat, false, "đủ 6 người KHÔNG tự mở chat");
+  assert.equal(dm0.status, "lobby");
+  await svc.act(code, { dm: dmA }, "update_room", { patch: { stage: { chat: true } } });
   const dm: any = await svc.view(code, { dm: dmA });
-  assert.equal(dm.view.room.stage.chat, true);
+  assert.equal(dm.view.room.stage.chat, true, "DM mở chat");
   assert.equal(dm.status, "playing");
   // name_ok là cờ do server cấp khi chấm đúng: người chơi tự gửi thì bị bỏ (chi tiết: tests/moitinh.test.ts)
   await svc.act(code, { token: tokens[0] }, "save_progress", { patch: { name_ok: true, name_attempts: 2, "bad key!": 1 } });

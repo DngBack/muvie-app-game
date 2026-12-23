@@ -1,5 +1,5 @@
 /**
- * Mối Tình Đẫm Máu: server là nguồn duy nhất của các cờ "đã qua cổng đáp án", và `check` có giới hạn tần suất.
+ * Mối Tình Thiên Niên Kỷ: server là nguồn duy nhất của các cờ "đã qua cổng đáp án", và `check` có giới hạn tần suất.
  * (chạy trên bộ nhớ, không cần mạng)
  */
 import { test, mock } from "node:test";
@@ -13,14 +13,15 @@ const dm: Profile = { id: "dm", display_name: "DM", role: "dm", active: true };
 const rejects = (p: Promise<unknown>, status: number, code?: string) =>
   assert.rejects(p, (e: any) => { assert.equal(e.status, status, e.message); if (code) assert.equal(e.code, code); return true; });
 
-/** Phòng Mối Tình đủ 6 người (chat đã mở). */
-async function room() {
+/** Phòng Mối Tình đủ 6 người; DM đã mở phòng chat (đủ 6 người không tự mở). */
+async function room(opts: { openChat?: boolean } = {}) {
   const store = createMemoryStore({ scenarios: [scenario("moitinh")], profiles: [dm] });
   const svc = createRoomService(store);
   const { code, roomId } = await svc.createRoom(dm, "moitinh");
   const tok: string[] = [];
   for (let i = 1; i <= 6; i++) tok.push((await svc.join(code, String(i), `P${i}`)).token);
   const D = { dm };
+  if (opts.openChat !== false) await svc.act(code, D, "update_room", { patch: { stage: { chat: true } } });
   const P = (n: number) => ({ token: tok[n - 1] });
   const progress = async (n: number): Promise<Record<string, unknown>> => ((await svc.view(code, D)) as any).view.players.find((p: any) => p.slot === n).progress;
   const version = () => store.rooms.get(roomId)!.version;
@@ -151,4 +152,26 @@ test("giới hạn tần suất tính riêng từng phòng", async () => {
   for (let i = 0; i < 15; i++) await a.check(1, { kind: "l1", slot: 1, answer: `sai ${i}` });
   await rejects(a.check(1, { kind: "l1", slot: 1, answer: "x" }), 429);
   assert.equal((await b.check(1, { kind: "l1", slot: 1, answer: "Mã Tiểu Quân" })).result.ok, true);
+});
+
+test("đủ 6 người vẫn ở màn chờ: chat đóng, phòng 'lobby', chưa chấm được; DM mở chat thì mới 'playing'", async () => {
+  const r = await room({ openChat: false });
+  const v: any = await r.svc.view(r.code, r.D);
+  assert.equal(v.view.room.stage.chat, false);
+  assert.equal(v.status, "lobby");
+  assert.equal(v.view.players.filter((p: any) => p.holder).length, 6, "cả 6 người đã nhận vai");
+  await rejects(r.check(1, { kind: "l1", slot: 1, answer: "Mã Tiểu Quân" }), 409);
+  await r.open();
+  const v2: any = await r.svc.view(r.code, r.D);
+  assert.equal(v2.view.room.stage.chat, true);
+  assert.equal(v2.status, "playing");
+  assert.equal((await r.check(1, { kind: "l1", slot: 1, answer: "Mã Tiểu Quân" })).result.ok, true);
+});
+
+test("người vào lại / đổi máy sau khi đủ 6 người không làm chat tự mở", async () => {
+  const r = await room({ openChat: false });
+  await r.svc.act(r.code, r.D, "room.release", { seat: "3" });
+  await r.svc.join(r.code, "3", "Người 3 (máy mới)");
+  const v: any = await r.svc.view(r.code, r.D);
+  assert.equal(v.view.room.stage.chat, false);
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Kiểm thử sâu cho "Mối Tình Đẫm Máu" qua HTTP + Supabase thật.
+ * Kiểm thử sâu cho "Mối Tình Thiên Niên Kỷ" qua HTTP + Supabase thật.
  *   E2E_BASE=https://muvie-app-game.vercel.app npm run test:moitinh
  *
  * Tự tạo 2 DM tạm + phòng tiền tố MT-<tag>, và xóa sạch (kể cả khi lỗi).
@@ -91,15 +91,16 @@ async function newRoom(cookie, title = `MT-${tag}`) {
   codes.add(r.data.code);
   return r.data.code;
 }
-/** Phòng + n người chơi (ghế 1..n). */
-async function roomWith(cookie, n) {
+/** Phòng + n người chơi (ghế 1..n). Đủ 6 người: DM mở phòng chat (đủ người KHÔNG tự mở), trừ khi openChat === false. */
+async function roomWith(cookie, n, { openChat = true } = {}) {
   const code = await newRoom(cookie);
   const tok = {};
   for (let s = 1; s <= n; s++) { const r = await api.join(code, String(s), `Người ${s}`); if (r.status !== 200) throw new Error(`join ${s}: ${r.text}`); tok[s] = r.data.token; }
+  if (n >= 6 && openChat) { const r = await api.act(code, D(cookie), "update_room", { patch: { stage: { chat: true } } }); if (r.status !== 200) throw new Error(`mở chat: ${r.text}`); }
   return { code, tok };
 }
 
-console.log(`Mối Tình Đẫm Máu — kiểm thử sâu trên ${BASE}`);
+console.log(`Mối Tình Thiên Niên Kỷ — kiểm thử sâu trên ${BASE}`);
 const h = await http("/api/health").catch(() => null);
 if (!h || h.status !== 200) { console.error("Server/DB chưa sẵn sàng"); process.exit(1); }
 
@@ -141,10 +142,16 @@ try {
     const v = (await api.view(M.code, P(M.tok[1]))).data;
     eq(v.status, "lobby", "status"); eq(v.view.room.stage.chat, false, "chat");
   });
-  await t("người thứ 6 vào → tự 'playing' + chat mở", async () => {
+  await t("người thứ 6 vào → VẪN 'lobby', chat đóng (người chơi ở màn 'Đang tải game')", async () => {
     const r = await api.join(M.code, "6", "Người 6"); eq(r.status, 200, "join"); M.tok[6] = r.data.token;
     const v = (await api.view(M.code, P(M.tok[6]))).data;
-    eq(v.status, "playing", "status"); eq(v.view.room.stage.chat, true, "chat");
+    eq(v.status, "lobby", "status"); eq(v.view.room.stage.chat, false, "chat");
+    eq((await api.check(M.code, P(M.tok[6]), { kind: "l1", slot: 6, answer: "Trương Văn Tĩnh" })).status, 409, "chưa chấm được khi chat đóng");
+  });
+  await t("DM thấy đủ người rồi bấm mở phòng chat → 'playing' + chat mở cho cả 6 người", async () => {
+    const r = await api.act(M.code, D(A.cookie), "update_room", { patch: { stage: { chat: true } } });
+    eq(r.status, 200, "update_room"); eq(r.data.status, "playing", "status");
+    for (const s of [1, 6]) eq((await api.view(M.code, P(M.tok[s]))).data.view.room.stage.chat, true, `chat (ghế ${s})`);
   });
   await t("mã phòng công khai liệt kê đúng 6 nhân vật, tất cả đã có người", async () => {
     const i = (await api.info(M.code)).data;
@@ -203,15 +210,15 @@ try {
     ok(rs.filter((r) => r.status !== 200).every((r) => r.status === 409), `mã lỗi: ${rs.map((r) => r.status)}`);
     eq((await api.hub(code, A.cookie)).data.seats.filter((s) => s.claimed).length, 1, "ghế claimed");
   });
-  await t("6 người vào 6 vai khác nhau CÙNG LÚC → đủ 6, chat mở, không mất ai", async () => {
+  await t("6 người vào 6 vai khác nhau CÙNG LÚC → đủ 6, không mất ai, chat vẫn đóng chờ DM", async () => {
     const code = await newRoom(A.cookie);
     const rs = await Promise.all([1, 2, 3, 4, 5, 6].map((s) => api.join(code, String(s), `P${s}`)));
     ok(rs.every((r) => r.status === 200), `status: ${rs.map((r) => r.status)}`);
     const hub = (await api.hub(code, A.cookie)).data;
     eq(hub.seats.filter((s) => s.claimed).length, 6, "claimed");
-    eq(hub.status, "playing", "status");
+    eq(hub.status, "lobby", "status");
     const v = (await api.view(code, D(A.cookie))).data;
-    eq(v.view.room.stage.chat, true, "chat mở");
+    eq(v.view.room.stage.chat, false, "chat không tự mở");
   });
   await t("DM giải phóng → token cũ nhận 401 SEAT_LOST; người mới nhận vai, giữ tiến độ", async () => {
     const { code, tok } = await roomWith(A.cookie, 2);

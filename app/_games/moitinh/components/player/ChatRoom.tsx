@@ -92,7 +92,7 @@ export function ChatRoom({
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-10 mx-auto max-w-md bg-gradient-to-t from-[#0b0f1c] via-[#0b0f1c]/90 to-transparent px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
-        <p className="qq-pixel text-2xl"><Nick nick={me.nick} /> $<span className="ml-1 animate-pulse">▍</span></p>
+        <p className="qq-pixel text-xl"><Nick nick={me.nick} /> $<span className="ml-1 animate-pulse">▍</span></p>
       </div>
       {children}
     </main>

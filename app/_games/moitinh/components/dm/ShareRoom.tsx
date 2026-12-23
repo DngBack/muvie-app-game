@@ -15,12 +15,12 @@ export function ShareRoom({ code, compact }: { code: string; compact?: boolean }
     QRCode.toDataURL(url, { margin: 1, width: 360, errorCorrectionLevel: 'M' }).then(setQr).catch(() => {});
   }, [code]);
 
-  const text = `Mối Tình Đẫm Máu — mã phòng: ${code}\nVào ${link} rồi chọn nhân vật của bạn.`;
+  const text = `Mối Tình Thiên Niên Kỷ — mã phòng: ${code}\nVào ${link} rồi chọn nhân vật của bạn.`;
 
   async function share() {
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     if (nav.share) {
-      try { await nav.share({ title: 'Mối Tình Đẫm Máu', text, url: link }); return; } catch { /* người dùng hủy → thử chép */ }
+      try { await nav.share({ title: 'Mối Tình Thiên Niên Kỷ', text, url: link }); return; } catch { /* người dùng hủy → thử chép */ }
     }
     try { await navigator.clipboard.writeText(text); setNote('Đã chép lời mời — dán vào nhóm chat'); }
     catch { setNote('Không chép được, hãy đọc mã cho người chơi'); }

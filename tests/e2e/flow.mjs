@@ -106,7 +106,7 @@ try {
   await t("trang chủ hiện 3 kịch bản", async () => {
     const r = await http("/");
     eq(r.status, 200, "status");
-    for (const s of ["Mười Năm Tựa Một Bó Hoa", "Gánh Hát Ô Hợp", "Mối Tình Đẫm Máu"]) ok(r.text.includes(s), `thiếu ${s}`);
+    for (const s of ["Mười Năm Tựa Một Bó Hoa", "Gánh Hát Ô Hợp", "Mối Tình Thiên Niên Kỷ"]) ok(r.text.includes(s), `thiếu ${s}`);
   });
   await t("/dm chưa đăng nhập → chuyển về /dm/login?next=/dm", async () => {
     const r = await http("/dm");
@@ -307,11 +307,14 @@ try {
   });
 
   // ================================================================
-  section("6. Chơi: Mối Tình Đẫm Máu");
+  section("6. Chơi: Mối Tình Thiên Niên Kỷ");
   const mt = {};
-  await t("đủ 6 người → phòng chat tự mở", async () => {
+  await t("đủ 6 người → chat VẪN đóng; DM bấm mở thì chat mở", async () => {
     for (const s of ["1", "2", "3", "4", "5", "6"]) mt[s] = (await api.join(MT, s, `P${s}`)).data.token;
-    const v = await api.view(MT, P(mt["1"]));
+    let v = await api.view(MT, P(mt["1"]));
+    eq(v.data.view.room.stage.chat, false, "chat không tự mở");
+    eq((await api.act(MT, D(A.cookie), "update_room", { patch: { stage: { chat: true } } })).status, 200, "DM mở chat");
+    v = await api.view(MT, P(mt["1"]));
     eq(v.data.view.room.stage.chat, true, "chat");
   });
   await t("người chơi lưu tiến độ; người khác không xem được tiến độ đó", async () => {

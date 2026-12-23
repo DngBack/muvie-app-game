@@ -52,7 +52,7 @@ export const DM_STEPS: Step[] = [
     blocks: [
       { t: 'action', text: 'Tập hợp người chơi bên ngoài cửa để chọn vai.' },
       { t: 'warn', text: 'Thận trọng khi chọn người nhận thư mời số 6 (Băng Cát-xét) — KHÔNG đổi giới tính vai. Đây là con gái của Tưởng Tiếu Tiếu, nhân vật của cú đảo chiều cuối cùng. Nên chọn bạn nữ có ngoại hình nổi bật hơn một chút.' },
-      { t: 'line', text: 'Xin chào mọi người, chào mừng mọi người đến với quán kịch bản sát XXX. Tôi là DM XXX của buổi chơi hôm nay. Kịch bản mà chúng ta sẽ trải nghiệm có tên là 《Mối Tình Đẫm Máu》, là một kịch bản tình cảm dành cho 3 nam và 3 nữ. Mọi người biết rồi chứ? (đùa vui)' },
+      { t: 'line', text: 'Xin chào mọi người, chào mừng mọi người đến với quán kịch bản sát XXX. Tôi là DM XXX của buổi chơi hôm nay. Kịch bản mà chúng ta sẽ trải nghiệm có tên là 《Mối Tình Thiên Niên Kỷ》, là một kịch bản tình cảm dành cho 3 nam và 3 nữ. Mọi người biết rồi chứ? (đùa vui)' },
       { t: 'line', text: 'Tất nhiên là tôi đang đùa. Đây là một kịch bản trải nghiệm tập trung vào việc khôi phục sự thật và câu chuyện. Những tình tiết hoặc cách bố trí đạo cụ đều nhằm phục vụ câu chuyện tốt hơn. Dù là vụ án, nội dung hơi rùng rợn hay tình cảm, tất cả đều nhằm thúc đẩy diễn biến câu chuyện. Mong mọi người đừng quá để bụng.' },
       { t: 'line', text: 'Câu chuyện diễn ra vào khoảng thời điểm bước sang thiên niên kỷ mới, có ba nhân vật nam. Châm ngôn của nhân vật nam thứ nhất là: ‘Giữa tả thực và trừu tượng, tôi chọn làm chuyện sắc dục.’' },
       { t: 'line', text: 'Châm ngôn của nhân vật nam thứ hai là: ‘Giải khát hơn trà xanh, mát mẻ cả mùa hè, xua nóng hạ hỏa.’' },
@@ -79,7 +79,7 @@ export const DM_STEPS: Step[] = [
       { t: 'line', text: 'Câu chuyện xảy ra vào năm thiên niên kỷ, tức năm 2000 Công nguyên. Đó là thời đại chuyển giao thế kỷ, một thời đại phát triển hoang dã, cũng là một thời đại gắn với ký ức và giấc mơ. Thế nhưng, những hồi ức của chúng ta về năm thiên niên kỷ nay đã trở thành một cuộc viếng mộ tập thể. Chúng ta có thể quay lại nơi ấy, nhưng ở đó đã chẳng còn ai. Hôm nay, tôi sẽ đưa mọi người một lần nữa trở về giấc mộng ấy. Vào thời gian đó, OICQ đổi tên thành QQ. Hãy bật âm thanh điện thoại, quét mã QR ở trang đầu tiên của kịch bản để vào lượt chơi thứ nhất — phòng trò chuyện QQ.' },
       { t: 'action', text: 'Gửi mã phòng cho người chơi (Chia sẻ lời mời / QR / đọc mã) → mỗi người mở trang web, nhập mã và chọn đúng nhân vật in trên kịch bản. Thông báo mã khóa (hiển thị trên đầu trang Điều khiển).' },
       { t: 'warn', text: 'Nhắc người chơi bật âm thanh điện thoại. Kéo phòng chat đọc từ trên xuống dưới. KHÔNG được lật đọc kịch bản!' },
-      { t: 'open', stage: 'chat', text: 'Phòng chat tự mở khi đủ 6 người vào. Nếu cần, bấm mở thủ công.' },
+      { t: 'open', stage: 'chat', text: 'Người chơi chờ ở màn “Đang tải game”, kể cả khi đã đủ 6 người. Khi thấy đủ người và sẵn sàng, bấm mở Phòng chat để cả nhóm vào.' },
     ],
   },
   {
@@ -329,7 +329,7 @@ export const DM_STEPS: Step[] = [
       { t: 'music', cue: '20', text: 'Sau khi âm thanh kết cục kết thúc' },
       { t: 'line', who: 'Nếu Kết cục 1', text: 'Các học trò thân yêu của ta, Hoa Hồng thân yêu của ta, trò chơi có tiếp tục vận hành hay không chẳng hề quan trọng, quan trọng là chúng ta phải cùng nhau giữ kín bí mật này, như vậy các người mới có thể sống mãi trong trò chơi cùng người yêu của mình. Còn ta, (nhìn người chơi số 6, cười bệnh kiều) sẽ dùng quãng đời còn lại, hết lòng yêu thương đóa hồng của ta, cho đến khi, gieo trồng thêm nhiều đóa hồng hơn nữa……' },
       { t: 'line', who: 'Nếu Kết cục 2', text: 'Các học trò thân yêu của ta, không ngờ các người lại nhát gan như vậy, tình yêu của các người thật quá nhỏ bé, nhưng các người đối với ta cũng chẳng quan trọng. (Nhìn người chơi số 6) Hoa Hồng thân yêu của ta, ta sẽ dùng quãng đời còn lại, mãi mãi âm thầm ở bên em, cho đến khi, chúng ta cùng nhau gieo trồng thêm nhiều đóa hồng hơn nữa……' },
-      { t: 'line', who: 'Thoát vai', text: 'Cảm ơn mọi người đã đến quán kịch bản sát XXX, trải nghiệm 《Mối Tình Đẫm Máu》, tôi là Tưởng Văn, cũng là DM XXX của ngày hôm nay. Trên điện thoại của các bạn đã xuất hiện kết cục mà các bạn lựa chọn, có thể tùy chỉnh dòng chữ để lưu lại làm kỷ niệm nhé~' },
+      { t: 'line', who: 'Thoát vai', text: 'Cảm ơn mọi người đã đến quán kịch bản sát XXX, trải nghiệm 《Mối Tình Thiên Niên Kỷ》, tôi là Tưởng Văn, cũng là DM XXX của ngày hôm nay. Trên điện thoại của các bạn đã xuất hiện kết cục mà các bạn lựa chọn, có thể tùy chỉnh dòng chữ để lưu lại làm kỷ niệm nhé~' },
     ],
   },
 ];

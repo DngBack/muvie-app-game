@@ -2,11 +2,13 @@
 import { Scene, type AnyScene } from '../Scene';
 
 export function WaitingScreen({
-  title, sub, loading, scene, bgUrl, children,
+  title, sub, loading, indeterminate, scene, bgUrl, children,
 }: {
   title: string;
   sub?: string;
   loading?: boolean;
+  /** Thanh tải chạy lặp mãi (chờ DM), thay vì chạy một lần rồi đứng ở 100%. */
+  indeterminate?: boolean;
   scene?: AnyScene;
   bgUrl?: string | null;
   children?: React.ReactNode;
@@ -21,7 +23,7 @@ export function WaitingScreen({
         <h1 className="qq-title text-xl leading-snug">{title}</h1>
         {loading && (
           <div className="mt-5 h-2 w-56 overflow-hidden rounded bg-white/10">
-            <div className="loading-bar h-full bg-gradient-to-r from-pink-400 to-fuchsia-500" />
+            <div className={`${indeterminate ? 'loading-bar-loop' : 'loading-bar'} h-full bg-gradient-to-r from-pink-400 to-fuchsia-500`} />
           </div>
         )}
         {sub && <p className="mt-4 text-sm leading-relaxed text-[var(--qq-mute)]">{sub}</p>}

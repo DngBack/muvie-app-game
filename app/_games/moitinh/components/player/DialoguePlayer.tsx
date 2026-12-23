@@ -84,14 +84,14 @@ export function DialoguePlayer({
           <div className="vn-box mx-auto max-w-md px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
             {line.who && (
               <div className="mb-2">
-                <span className={`vn-name ${line.kind === 'system' ? 'qq-pixel text-lg !border-cyan-300 text-cyan-200' : ''}`}>{line.who}</span>
+                <span className={`vn-name ${line.kind === 'system' ? 'qq-pixel text-base !border-cyan-300 text-cyan-200' : ''}`}>{line.who}</span>
               </div>
             )}
             <p
               className={[
                 'min-h-[5.5em] text-[1.04rem] leading-relaxed',
                 line.kind === 'narration' ? 'italic text-white/90' : '',
-                line.kind === 'system' ? 'qq-pixel text-xl text-cyan-100' : '',
+                line.kind === 'system' ? 'qq-pixel text-lg text-cyan-100' : '',
                 glitchy && line.kind === 'glitch' ? 'text-pink-100 rgb-split' : '',
               ].join(' ')}
             >

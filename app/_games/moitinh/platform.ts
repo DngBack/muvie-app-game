@@ -1,6 +1,6 @@
 'use client';
 /**
- * Cầu nối giữa giao diện Mối Tình Đẫm Máu (bản cũ đọc/ghi Supabase trực tiếp) và API phòng của nền tảng.
+ * Cầu nối giữa giao diện Mối Tình Thiên Niên Kỷ (bản cũ đọc/ghi Supabase trực tiếp) và API phòng của nền tảng.
  * Thay thế: lib/dmApi (DmApi), lib/useRoomSync (đồng bộ phòng), lib/check (chấm đáp án), lib/keys (khóa thiết bị).
  */
 import { useCallback, useMemo, useState } from 'react';

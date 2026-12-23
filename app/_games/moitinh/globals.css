@@ -121,7 +121,7 @@ body.dm-body { background: var(--dm-bg); color: var(--dm-ink); }
   padding-left: 10px;
   color: #c8d3ea;
 }
-.qq-pixel { font-family: var(--font-pixel), ui-monospace, monospace; }
+.qq-pixel { font-family: var(--font-pixel), ui-monospace, monospace; letter-spacing: 0.02em; }
 
 .qq-sys { color: var(--qq-mute); font-size: 0.92rem; text-align: center; }
 
@@ -243,6 +243,10 @@ body.dm-body { background: var(--dm-bg); color: var(--dm-ink); }
 
 .loading-bar { animation: loadbar 2.4s ease-in-out forwards; }
 @keyframes loadbar { from { width: 4%; } to { width: 100%; } }
+/* Chờ DM: thanh trượt liên tục, không bao giờ "đầy" */
+.loading-bar-loop { width: 38%; animation: loadslide 1.5s ease-in-out infinite; }
+@keyframes loadslide { from { transform: translateX(-105%); } to { transform: translateX(265%); } }
+@media (prefers-reduced-motion: reduce) { .loading-bar-loop { animation: none; width: 60%; } }
 
 /* Logo kết cục */
 .brush-title {

@@ -75,4 +75,14 @@ await db.exec("reset role");
 await db.query("delete from public.rooms where id=$1", [room.id]);
 assert.equal((await one("select count(*)::int n from public.room_signals")).n, 0, "xóa phòng xóa luôn tín hiệu");
 
+// Migration 0002: đổi tên kịch bản trên DB cũ, không xóa phòng, chạy lại được
+await db.query("update public.scenarios set title = 'Mối Tình Đẫm Máu' where id = 'moitinh'");
+const rename = await readFile(new URL("../../supabase/migrations/0002_rename_moitinh.sql", import.meta.url), "utf8");
+const roomsBefore = (await one("select count(*)::int n from public.rooms")).n;
+await db.exec(rename);
+await db.exec(rename);
+assert.equal((await one("select title from public.scenarios where id = 'moitinh'")).title, "Mối Tình Thiên Niên Kỷ");
+assert.equal((await one("select title from public.scenarios where id = 'bouquet'")).title, "Mười Năm Tựa Một Bó Hoa", "không đụng kịch bản khác");
+assert.equal((await one("select count(*)::int n from public.rooms")).n, roomsBefore, "migration 0002 không xóa phòng");
+
 console.log("SQL OK");

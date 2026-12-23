@@ -97,7 +97,7 @@ export function PlayerApp({ code, token, seat: seatId, onLost, onExit }: { code:
 
   if (room.closed_at || Date.now() - new Date(room.created_at).getTime() > STALE_MS) {
     return (
-      <WaitingScreen title="Lượt chơi đã kết thúc" sub="Cảm ơn bạn đã trải nghiệm 《Mối Tình Đẫm Máu》." scene="void">
+      <WaitingScreen title="Lượt chơi đã kết thúc" sub="Cảm ơn bạn đã trải nghiệm 《Mối Tình Thiên Niên Kỷ》." scene="void">
         <button onClick={() => leave(null)} className="mt-8 text-xs text-white/60 underline">Vào lượt chơi khác</button>
       </WaitingScreen>
     );
@@ -166,13 +166,14 @@ export function PlayerApp({ code, token, seat: seatId, onLost, onExit }: { code:
     );
   }
 
-  // Lượt chơi thứ nhất
+  // Lượt chơi thứ nhất: kể cả khi đủ 6 người vẫn "đang tải game" cho tới khi DM mở phòng chat.
   if (!st.chat) {
     return (
       <WaitingScreen
-        title="Đã kết nối. Chờ mở phòng chat…"
-        sub={`Bạn là [${charBySlot(slot).nick}]. Phòng chat sẽ tự mở khi cả 6 người đã vào (đã vào: ${players.filter((p) => p.holder).length}/6). Đừng lật kịch bản nhé!`}
+        title="Đang tải game…"
+        sub={`Bạn là [${charBySlot(slot).nick}]. Hãy giữ nguyên màn hình này — game sẽ bắt đầu khi người dẫn trò sẵn sàng. Đừng lật kịch bản nhé!`}
         loading
+        indeterminate
       >
         <a href={`/join/${code}`} className="mt-8 inline-block text-xs text-white/50 underline">Chọn nhầm nhân vật? Nhờ người dẫn trò gỡ vai rồi chọn lại</a>
       </WaitingScreen>
