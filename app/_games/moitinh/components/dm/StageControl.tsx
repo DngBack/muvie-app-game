@@ -104,7 +104,11 @@ export function StageControl({
       {!room.stage.chat && (
         <div className="mx-3 mt-3">
           <ShareRoom code={room.invite_code} />
-          <p className="mt-2 text-center text-xs text-[var(--dm-mute)]">Đã vào: {joined.length}/6 — phòng chat tự mở khi đủ 6 người.</p>
+          <p className={`mt-2 text-center text-xs ${joined.length >= 6 ? 'font-semibold text-emerald-600' : 'text-[var(--dm-mute)]'}`}>
+            {joined.length >= 6
+              ? 'Đã đủ 6 người, họ đang ở màn “Đang tải game”. Bấm “Mở” ở Phòng chat để cả nhóm vào phòng chat.'
+              : `Đã vào: ${joined.length}/6 — người chơi đang ở màn “Đang tải game”. Phòng chat chỉ mở khi bạn bấm “Mở”.`}
+          </p>
         </div>
       )}
       <div className="dm-bar mx-3 mt-3 flex items-center gap-2 rounded-md px-3 py-2.5 font-bold">
@@ -136,7 +140,7 @@ export function StageControl({
         {room.ending && <button className="mt-2 text-xs text-[var(--dm-mute)] underline" onClick={() => setEnding(null)}>Gỡ kết cục</button>}
 
         <div className="mt-6 rounded-lg bg-[var(--dm-soft)] p-3 text-xs leading-relaxed text-[var(--dm-mute)]">
-          Phòng chat tự mở khi đủ 6 người vào. Mỗi lần mở giao diện mới, app sẽ báo nếu còn người chưa đọc xong / chưa nhập mật khẩu — hãy nhắc họ trước khi tiếp tục.
+          Phòng chat chỉ mở khi bạn bấm “Mở” (người chơi chờ ở màn “Đang tải game”, kể cả khi đã đủ 6 người). Mỗi lần mở giao diện mới, app sẽ báo nếu còn người chưa đọc xong / chưa nhập mật khẩu — hãy nhắc họ trước khi tiếp tục.
           Chỉ đóng lại được giai đoạn vừa mở gần nhất (bấm “Đã mở”).
         </div>
       </div>

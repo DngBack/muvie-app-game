@@ -1,5 +1,5 @@
 /**
- * Mối Tình Đẫm Máu — Thiên Hy Niên 2.0.
+ * Mối Tình Thiên Niên Kỷ — Thiên Hy Niên 2.0.
  * Bản cũ ghi thẳng vào Supabase từ trình duyệt (bảng rooms/room_players + hàm SQL theo khóa).
  * Ở đây cùng dữ liệu được giữ trong state của phòng và đi qua API nền tảng.
  */
@@ -106,13 +106,11 @@ export const moitinh: ScenarioEngine<MoitinhState> = {
     created_at: new Date().toISOString(), closed_at: null, progress: {},
   }),
 
-  join(state, seat, _name, ctx) {
+  join(state, seat) {
     if (!SEAT_IDS.includes(seat)) fail("Nhân vật không tồn tại.");
     if (state.closed_at) fail("Lượt chơi đã đóng.");
     state.progress[seat] ||= {};
-    // Đủ 6 người → tự mở phòng chat (giống join_room của bản cũ).
-    const joined = new Set([...ctx.seats.filter((s) => s.claimed).map((s) => s.seat), seat]);
-    if (joined.size >= SEAT_IDS.length) state.stage.chat = true;
+    // Đủ 6 người vẫn KHÔNG tự mở phòng chat: người chơi ở màn "Đang tải game" cho tới khi DM bấm Mở (stage.chat).
   },
 
   view(state, viewer, ctx) {

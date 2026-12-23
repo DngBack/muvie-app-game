@@ -35,7 +35,7 @@ export function EndingCard({
       const file = new File([blob], `moi-tinh-dam-mau-${c.nick}.png`, { type: 'image/png' });
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
       if (nav.canShare?.({ files: [file] })) {
-        await nav.share({ files: [file], title: 'Mối Tình Đẫm Máu' });
+        await nav.share({ files: [file], title: 'Mối Tình Thiên Niên Kỷ' });
       } else {
         const a = document.createElement('a');
         a.href = url;
@@ -57,8 +57,8 @@ export function EndingCard({
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80" />
         <div className="relative z-10 flex flex-1 flex-col px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
           <div className="text-center">
-            <h1 className="brush-title text-[3.1rem] leading-none" style={{ transform: 'rotate(-4deg)' }}>Mối Tình Đẫm Máu</h1>
-            <p className="mt-2 text-xs tracking-[0.4em] text-[#e9d7a8]/70">血腥爱情故事</p>
+            <h1 className="brush-title text-[2.9rem] leading-[1.05]" style={{ transform: 'rotate(-4deg)' }}>Mối Tình<br />Thiên Niên Kỷ</h1>
+            <p className="mt-2 text-xs tracking-[0.4em] text-[#e9d7a8]/70">千禧年之恋</p>
           </div>
 
           <div className="mt-8 rounded bg-black/45 p-4 text-[0.93rem] leading-relaxed text-white/90 backdrop-blur-[2px]">

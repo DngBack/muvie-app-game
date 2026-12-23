@@ -1,5 +1,5 @@
 /**
- * QR in sẵn trong kịch bản 《Mối Tình Đẫm Máu》 trỏ về /p/1 … /p/6.
+ * QR in sẵn trong kịch bản 《Mối Tình Thiên Niên Kỷ》 trỏ về /p/1 … /p/6.
  * Máy đã giữ vai trong một phòng Mối Tình → vào thẳng; chưa có → nhập mã phòng (chọn sẵn nhân vật).
  */
 export async function GET(_req: Request, { params }: { params: Promise<{ slot: string }> }) {

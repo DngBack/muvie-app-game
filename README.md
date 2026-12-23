@@ -6,7 +6,7 @@ Một ứng dụng Next.js gom các kịch bản của Muvie vào một chỗ:
 |---|---|---|
 | Mười Năm Tựa Một Bó Hoa | `app/_games/bouquet` | `lib/scenarios/bouquet` |
 | Gánh hát ô hợp | `public/g/ganhhatohop` + `lib/scenarios/ganhhatohop/pages` | `lib/scenarios/ganhhatohop` |
-| Mối Tình Đẫm Máu | `app/_games/moitinh` | `lib/scenarios/moitinh` |
+| Mối Tình Thiên Niên Kỷ | `app/_games/moitinh` | `lib/scenarios/moitinh` |
 
 ## Luồng sử dụng
 
@@ -33,6 +33,8 @@ cp .env.example .env.local   # điền khóa Supabase (Project Settings → API)
 ### 1. Tạo bảng trên Supabase
 
 Mở **Supabase → SQL Editor**, dán toàn bộ [supabase/migrations/0001_platform.sql](supabase/migrations/0001_platform.sql) rồi bấm **Run**.
+
+Database đã có sẵn từ trước? Chỉ cần chạy các file sau 0001 (ví dụ [0002_rename_moitinh.sql](supabase/migrations/0002_rename_moitinh.sql): đổi tên kịch bản Mối Tình Thiên Niên Kỷ), các file này không xóa dữ liệu.
 
 > File này **xóa bảng và hàm của 3 app cũ** (`game_rooms`, `rooms`, `room_players`…), sau đó tạo schema mới. Nếu chạy lại, nó cũng **xóa toàn bộ phòng và profile DM** để dựng lại từ đầu.
 
