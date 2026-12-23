@@ -21,12 +21,28 @@ function check<T>(res: { data: T; error: any }): T {
 
 const ROOM_COLUMNS = "id, code, scenario_id, dm_id, title, status, state, version, created_at, updated_at, ended_at";
 
+/**
+ * Bảng `scenarios` chỉ vài dòng và hầu như không đổi, nhưng được đọc ở trang chủ, màn chọn vai (làm mới mỗi 5 giây mỗi người),
+ * trang quản lý phòng... → giữ trong bộ nhớ từng instance 60 giây, dùng chung một lượt truy vấn cho mọi lời gọi đồng thời.
+ */
+const SCENARIO_TTL_MS = 60_000;
+let scenarioCache: { at: number; rows: Promise<ScenarioRow[]> } | null = null;
+function allScenarios(): Promise<ScenarioRow[]> {
+  const now = Date.now();
+  if (scenarioCache && now - scenarioCache.at < SCENARIO_TTL_MS) return scenarioCache.rows;
+  const rows = Promise.resolve(supabaseAdmin().from("scenarios").select("*").order("sort")).then((res) => check(res) as ScenarioRow[]);
+  const entry = { at: now, rows };
+  scenarioCache = entry;
+  rows.catch(() => { if (scenarioCache === entry) scenarioCache = null; }); // lỗi thì không cache
+  return rows;
+}
+
 export const supabaseStore: Store = {
   async scenarios() {
-    return check(await supabaseAdmin().from("scenarios").select("*").eq("active", true).order("sort")) as ScenarioRow[];
+    return (await allScenarios()).filter((s) => s.active);
   },
   async scenario(id) {
-    return check(await supabaseAdmin().from("scenarios").select("*").eq("id", id).maybeSingle()) as ScenarioRow | null;
+    return (await allScenarios()).find((s) => s.id === id) ?? null;
   },
   async profile(userId) {
     return check(await supabaseAdmin().from("profiles").select("id, display_name, role, active").eq("id", userId).maybeSingle()) as Profile | null;

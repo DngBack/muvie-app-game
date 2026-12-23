@@ -15,10 +15,12 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
+  // getClaims kiểm chữ ký JWT ngay trên server (khóa công khai ES256, có cache) thay vì gọi mạng tới Supabase Auth như getUser;
+  // vẫn tự làm mới phiên khi token hết hạn. Quyền DM (profiles.active) được kiểm riêng ở lib/server/auth.ts.
+  const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
   const dmPage = (path.startsWith("/dm") && !path.startsWith("/dm/login")) || /^\/g\/[^/]+\/[^/]+\/dm\/?$/.test(path);
-  if (!data.user && dmPage) {
+  if (!data?.claims && dmPage) {
     const url = request.nextUrl.clone();
     url.pathname = "/dm/login";
     url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
