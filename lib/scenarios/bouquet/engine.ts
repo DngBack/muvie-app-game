@@ -18,6 +18,8 @@ const whoOf = (v: Viewer): Who => (v.kind === "dm" ? "dm" : v.seat);
 export function createState(code: string) {
   return {
     code, created: Date.now(), closed: false, stage: 0, pairingVersion: 2,
+    /** Giờ DM mở từng mốc (ms) — để xếp bản tin và cảm nghĩ vào cùng một dòng thời gian. Phòng cũ chưa có thì để trống. */
+    stageAt: {} as Record<number, number>,
     players: {} as Record<string, { name: string; joined: number }>,
     posts: [] as any[], likes: {} as Record<string, string[]>,
     balances: [100000, 100000, 100000], round: 0,
@@ -38,11 +40,30 @@ export function rank(balances: number[]) {
   });
 }
 
+/**
+ * Bản tin (cố định, mở theo mốc) và bài người chơi (theo giờ gửi) xếp chung MỘT dòng thời gian, từ cũ đến mới
+ * (giao diện lật ngược nên mới nhất nằm trên cùng).
+ * - Bản tin: lúc DM mở mốc `unlock`; cùng một mốc thì theo số thứ tự. Phòng cũ chưa ghi giờ mốc (tạo trước khi có stageAt): giữ cách xếp cũ,
+ *   tức bản tin luôn đứng trước (cũ hơn) mọi bài người chơi.
+ * - Bài người chơi / ảnh chung: giờ gửi.
+ * Cùng giờ thì bản tin đứng trước (cũ hơn) bài người chơi.
+ */
+const LEGACY_STORY_T = -1e15; // sớm hơn mọi bài người chơi
+export function timeline(room: BouquetState): any[] {
+  const at = room.stageAt || {};
+  const items = [
+    ...story.filter((p) => p.unlock <= room.stage).map((p) => ({ post: p, t: at[p.unlock] ?? LEGACY_STORY_T + p.unlock, kind: 0, n: p.number })),
+    ...room.posts.map((p, i) => ({ post: p, t: p.at ?? 0, kind: 1, n: i })),
+  ];
+  return items.sort((a, b) => a.t - b.t || a.kind - b.kind || a.n - b.n).map((x) => x.post);
+}
+
 export function view(room: BouquetState, who: Who) {
   const r: any = { ...room };
   delete r.likes;
   r.players = Object.fromEntries(Object.entries(room.players).map(([id, p]) => [id, { name: p.name, joined: p.joined }]));
-  r.posts = [...story.filter((p) => p.unlock <= room.stage), ...room.posts].map((p) => ({
+  delete r.stageAt;
+  r.posts = timeline(room).map((p) => ({
     ...p,
     author: p.role ? displayName(roles.find((x) => x.id === p.role), room.stage) : p.author,
     likes: (room.likes[p.id] || []).length,
@@ -87,7 +108,7 @@ export function mutate(r: BouquetState, who: Who, action: string, data: any = {}
       if (next > r.stage + 1) fail("Hãy mở lần lượt theo kịch bản.");
       if (next > r.stage && Object.keys(r.players).length !== 6) fail("Cần đủ sáu người nhận vai trước khi mở mốc.");
       if (r.stage === 3 && next === 4 && r.settlements.length !== 5) fail("Cần hoàn thành đủ năm vòng trước khi kết thúc hành trình.");
-      r.stage = next; log(r, "Mở mốc " + next); break;
+      r.stage = next; (r.stageAt ||= {})[next] = Date.now(); log(r, "Mở mốc " + next); break;
     }
     case "post": {
       player();
