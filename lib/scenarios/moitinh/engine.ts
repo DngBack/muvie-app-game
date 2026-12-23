@@ -56,9 +56,50 @@ function checkAnswer(args: any) {
   }
 }
 
+/**
+ * Cổng đáp án: cờ tiến độ chỉ do SERVER ghi khi `check` đúng (người chơi không tự đặt được qua save_progress).
+ * `stage`: giai đoạn phải đang mở mới được chấm; `slot`: có buộc là nhân vật của chính người gọi không.
+ */
+function gateOf(args: any): { stage: StageKey; key: string | null; ownSlot: boolean } {
+  switch (args?.kind) {
+    case "l1": return { stage: "chat", key: "name_ok", ownSlot: true };
+    case "l2": return { stage: "i2", key: "l2_ok", ownSlot: true };
+    case "sec": {
+      const q = Number(args?.q);
+      return { stage: "i2", key: Number.isInteger(q) && q >= 1 && q <= 4 ? `sec_${q}` : null, ownSlot: true };
+    }
+    case "head": return { stage: "i4", key: "head_ok", ownSlot: false };
+    case "weapon": return { stage: "i5", key: "weapon_ok", ownSlot: false };
+    default: return fail("Loại câu hỏi không hợp lệ.", 400);
+  }
+}
+
+/** Khóa tiến độ người chơi không được tự ghi: nhận từ `check` đúng, hoặc do DM đặt (set_progress). */
+const SERVER_KEYS = new Set(["name_ok", "l2_ok", "sec_1", "sec_2", "sec_3", "sec_4", "head_ok", "weapon_ok", "reset_at"]);
+/** Khóa hoàn thành của giao diện có cổng đáp án → cần cờ do server cấp trước đó. */
+const DONE_REQUIRES: Record<string, string[]> = { i2_done: ["l2_ok", "sec_1", "sec_2", "sec_3", "sec_4"], i4_done: ["head_ok"], i5_done: ["weapon_ok"] };
+const STAGE_KEY = /^(i[1-6]|final)_(line|read|done|attempts)$/;
+
+/** Lọc patch của người chơi: bỏ khóa của server, khóa của giai đoạn chưa mở, và "done" khi chưa qua cổng. */
+function filterPlayerPatch(state: MoitinhState, seat: string, patch: Record<string, unknown>) {
+  const have = state.progress[seat] ?? {};
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (SERVER_KEYS.has(k)) continue;
+    const m = STAGE_KEY.exec(k);
+    if (m && !state.stage[m[1] as StageKey]) continue;
+    if (DONE_REQUIRES[k] && !DONE_REQUIRES[k].every((r) => have[r] === true)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 export const moitinh: ScenarioEngine<MoitinhState> = {
   id: "moitinh",
   seats: CHARACTERS.map((c) => ({ id: String(c.slot), name: c.nick, subtitle: `Nhân vật ${c.slot} · ${c.gender}`, color: c.color })),
+
+  /** Giới hạn tần suất theo thiết bị (áp trước hàng đợi ghi, xem rooms.ts): chặn dò đáp án hàng loạt. */
+  limits: { check: { max: 15, windowMs: 60_000 } },
 
   createState: ({ code, title }) => ({
     code, name: title, stage: { ...DEFAULT_STAGE }, ending: null, script_step: 0,
@@ -137,13 +178,27 @@ export const moitinh: ScenarioEngine<MoitinhState> = {
       case "save_progress": {
         if (viewer.kind !== "player") return fail("Thao tác dành cho người chơi.");
         if (state.closed_at) fail("Lượt chơi đã đóng.");
-        const merged = { ...(state.progress[viewer.seat] ?? {}), ...cleanPatch(args?.patch ?? {}) };
+        const merged = { ...(state.progress[viewer.seat] ?? {}), ...filterPlayerPatch(state, viewer.seat, cleanPatch(args?.patch ?? {})) };
         if (Object.keys(merged).length > MAX_PROGRESS_KEYS) fail("Tiến độ quá lớn.", 413);
         state.progress[viewer.seat] = merged;
         return;
       }
-      case "check":
-        return { result: checkAnswer(args), changed: false };
+      case "check": {
+        const gate = gateOf(args);
+        // DM tra cứu đáp án tự do, không ghi gì.
+        if (viewer.kind === "dm") return { result: checkAnswer(args), changed: false };
+        const seat = viewer.seat;
+        if (gate.ownSlot && Number(args?.slot) !== Number(seat)) fail("Bạn chỉ được chấm đáp án của nhân vật mình.", 403);
+        if (!state.stage[gate.stage]) fail("Giai đoạn này chưa được mở.");
+        const result = checkAnswer(args);
+        // Đúng lần đầu → server ghi cờ tiến độ (nguồn duy nhất của name_ok, l2_ok, sec_*, head_ok, weapon_ok).
+        const progress = (state.progress[seat] ||= {});
+        if (result.ok && gate.key && !state.closed_at && progress[gate.key] !== true) {
+          progress[gate.key] = true;
+          return { result, changed: true };
+        }
+        return { result, changed: false };
+      }
       default:
         fail("Thao tác không hợp lệ.");
     }

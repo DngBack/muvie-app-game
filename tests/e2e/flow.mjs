@@ -315,12 +315,12 @@ try {
     eq(v.data.view.room.stage.chat, true, "chat");
   });
   await t("người chơi lưu tiến độ; người khác không xem được tiến độ đó", async () => {
-    eq((await api.act(MT, P(mt["1"]), "save_progress", { patch: { i1_line: 4 } })).status, 200, "save");
+    eq((await api.act(MT, P(mt["1"]), "save_progress", { patch: { note_a: 4 } })).status, 200, "save");
     const me = await api.view(MT, P(mt["1"]));
-    eq(me.data.view.players.find((p) => p.slot === 1).progress.i1_line, 4, "của mình");
+    eq(me.data.view.players.find((p) => p.slot === 1).progress.note_a, 4, "của mình");
     const other = await api.view(MT, P(mt["2"]));
     const p1 = other.data.view.players.find((p) => p.slot === 1);
-    ok(!p1.progress || p1.progress.i1_line === undefined, "lộ tiến độ người khác");
+    ok(!p1.progress || p1.progress.note_a === undefined, "lộ tiến độ người khác");
   });
   await t("chấm đáp án sai → ok=false (đáp án không gửi về trình duyệt)", async () => {
     const r = await api.act(MT, P(mt["1"]), "check", { kind: "l1", slot: 1, answer: "sai bét" });
@@ -328,7 +328,7 @@ try {
   });
   await t("DM thấy tiến độ cả 6 người, mở giao diện, đặt tiến độ", async () => {
     const d = await api.view(MT, D(A.cookie));
-    eq(d.data.view.players.find((p) => p.slot === 1).progress.i1_line, 4, "DM xem");
+    eq(d.data.view.players.find((p) => p.slot === 1).progress.note_a, 4, "DM xem");
     const stage = { ...d.data.view.room.stage, i1: true };
     eq((await api.act(MT, D(A.cookie), "update_room", { patch: { stage, script_step: 5 } })).status, 200, "update_room");
     eq((await api.act(MT, D(A.cookie), "set_progress", { slot: 2, progress: { name_ok: true } })).status, 200, "set_progress");
