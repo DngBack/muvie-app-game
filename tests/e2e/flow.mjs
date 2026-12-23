@@ -71,12 +71,23 @@ const tag = randomBytes(3).toString("hex");
 const users = [];
 async function makeUser(label, role, active = true) {
   const email = `e2e-${label}-${tag}@muvie.test`, password = `E2e-${randomBytes(8).toString("hex")}`;
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error) throw error;
-  users.push(data.user.id);
-  const p = await admin.from("profiles").insert({ id: data.user.id, display_name: `E2E ${label}`, role, active });
+  // Idempotent khi mạng chập chờn: nếu phản hồi bị mất mà tài khoản đã được tạo thì dùng lại, không để lại tài khoản mồ côi.
+  let id = null;
+  for (let attempt = 0; attempt < 5 && !id; attempt++) {
+    try {
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (data?.user) id = data.user.id; else if (error && attempt === 4) throw error;
+    } catch (e) { if (attempt === 4) throw e; }
+    if (!id) {
+      await new Promise((r) => setTimeout(r, 1200));
+      try { id = (await admin.auth.admin.listUsers({ perPage: 200 })).data?.users.find((u) => u.email === email)?.id ?? null; } catch { /* thử lại */ }
+    }
+  }
+  if (!id) throw new Error("không tạo được tài khoản tạm");
+  users.push(id);
+  const p = await admin.from("profiles").upsert({ id, display_name: `E2E ${label}`, role, active });
   if (p.error) throw p.error;
-  return { id: data.user.id, email, password, cookie: await login(email, password) };
+  return { id, email, password, cookie: await login(email, password) };
 }
 const created = new Set();
 async function room(cookie, scenarioId, title) {
@@ -357,14 +368,15 @@ try {
     const ready = new Promise((res, rej) => {
       sb.channel(`e2e-${tag}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "room_signals", filter: `room_id=eq.${roomId}` }, (p) => { got = p.new; })
-        .subscribe((s) => (s === "SUBSCRIBED" ? res() : s === "CHANNEL_ERROR" || s === "TIMED_OUT" ? rej(new Error(s)) : null));
+        .subscribe((s) => { if (s === "SUBSCRIBED") res(); }); // CHANNEL_ERROR thoáng qua: client tự nối lại, nên chỉ chờ SUBSCRIBED
+    setTimeout(() => rej(new Error("không SUBSCRIBED sau 15s")), 15_000);
     });
     await ready;
-    await sleep(500);
+    await sleep(3000); // SUBSCRIBED có thể đến trước khi Realtime đăng ký xong
     const r = await api.act(MT, D(A.cookie), "update_room", { patch: { script_step: 6 } });
-    for (let i = 0; i < 40 && !got; i++) await sleep(250);
+    for (let i = 0; i < 80 && !got; i++) await sleep(250); // Realtime của Supabase có lúc trễ 5s+
     await sb.removeAllChannels();
-    ok(got, "không nhận được tín hiệu trong 10s");
+    ok(got, "không nhận được tín hiệu trong 20s");
     eq(got.version, r.data.version, "version trong tín hiệu");
     ok(Object.keys(got).every((k) => ["room_id", "version", "updated_at"].includes(k)), "tín hiệu chứa dữ liệu thừa");
   });
