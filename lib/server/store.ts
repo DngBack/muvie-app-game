@@ -60,6 +60,8 @@ export interface Store {
   scenario(id: string): Promise<ScenarioRow | null>;
   profile(userId: string): Promise<Profile | null>;
   getRoom(code: string): Promise<RoomRow | null>;
+  /** Phòng + toàn bộ ghế trong MỘT lượt truy vấn (đường nóng của mọi request). */
+  getRoomWithSeats(code: string): Promise<{ room: RoomRow; seats: SeatRow[] } | null>;
   /** Ném DuplicateError nếu trùng mã phòng. */
   insertRoom(row: Pick<RoomRow, "code" | "scenario_id" | "dm_id" | "title" | "status" | "state">): Promise<RoomRow>;
   /** Ghi state + thao tác ghế trong một giao dịch. Trả về version mới, null nếu version đã đổi. */
