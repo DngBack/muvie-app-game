@@ -69,7 +69,7 @@ export function SeatPicker({ code, lost, preselect }: { code: string; lost: bool
       <Header />
       <main className="mx-auto max-w-5xl px-5 pb-24">
         <section className="relative mt-8 overflow-hidden rounded-3xl border border-gold/15">
-          <Poster src={info.scenario.poster} title={info.scenario.title} className="h-48 sm:h-64" />
+          <Poster src={info.scenario.poster} title={info.scenario.title} className="h-48 sm:h-64" eager />
           <div className="absolute inset-x-0 bottom-0 p-6">
             <p className="eyebrow">Phòng {info.code}{info.status === "ended" ? " · đã kết thúc" : ""}</p>
             <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">{info.title || info.scenario.title}</h1>

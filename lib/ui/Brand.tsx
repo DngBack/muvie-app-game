@@ -6,7 +6,7 @@ export function Header({ right }: { right?: React.ReactNode }) {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
         <Link href="/" className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-muvie.jpg" alt="" className="h-9 w-9 rounded-full border border-gold/40 object-cover" />
+          <img src="/brand/logo-muvie.jpg" alt="" width={36} height={36} className="h-9 w-9 rounded-full border border-gold/40 object-cover" />
           <span className="font-display text-lg font-bold tracking-wide gold-gradient-text">MUVIE</span>
           <span className="hidden text-xs uppercase tracking-[0.3em] text-parchment-muted sm:inline">Multiverse</span>
         </Link>
@@ -36,12 +36,13 @@ export function Stars({ value }: { value: number | null }) {
   );
 }
 
-export function Poster({ src, title, className = "" }: { src: string | null; title: string; className?: string }) {
+/** eager: ảnh nằm ngay đầu trang (không tải lười, ưu tiên). Mặc định tải lười cho thẻ ở dưới màn hình đầu. */
+export function Poster({ src, title, className = "", eager = false }: { src: string | null; title: string; className?: string; eager?: boolean }) {
   return (
     <div className={`relative overflow-hidden bg-obsidian-light ${className}`}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={title} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+        <img src={src} alt={title} loading={eager ? "eager" : "lazy"} decoding="async" fetchPriority={eager ? "high" : "auto"} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,#9e1b3255,transparent_60%),radial-gradient(circle_at_70%_80%,#d9a44133,transparent_60%)]">
           <span className="px-6 text-center font-display text-3xl font-bold gold-gradient-text">{title}</span>
