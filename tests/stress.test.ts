@@ -41,10 +41,12 @@ test("200 phòng song song: mã không trùng, mỗi phòng đủ 6 người, kh
   }
   // mỗi DM chỉ thấy phòng của mình
   for (const dm of dms) assert.equal((await svc.listRooms(dm)).length, N / dms.length);
-  // moitinh đủ 6 người → tự chuyển playing
+  // moitinh: đủ 6 người vẫn 'lobby' (chờ DM); DM mở phòng chat thì mới 'playing'
   const mtIdx = rooms.findIndex((_, i) => i % 3 === 2);
   const owner = dms.find((d) => d.id === store.rooms.get(rooms[mtIdx].roomId)!.dm_id)!;
-  assert.equal((await svc.hub(rooms[mtIdx].code, owner)).status, "playing");
+  assert.equal((await svc.hub(rooms[mtIdx].code, owner)).status, "lobby", "đủ 6 người không tự mở chat");
+  await svc.act(rooms[mtIdx].code, { dm: owner }, "update_room", { patch: { stage: { chat: true } } });
+  assert.equal((await svc.hub(rooms[mtIdx].code, owner)).status, "playing", "DM mở chat");
 });
 
 test("tranh chấp: 10 thiết bị cùng giành 1 vai → đúng 1 người thắng", async () => {

@@ -16,7 +16,6 @@
     "test:sql": "node tests/sql/run.mjs",
     "create-dm": "node --env-file=.env.local scripts/create-dm.mjs",
     "test:e2e": "node --env-file=.env.local tests/e2e/flow.mjs",
-    "test:e2e": "node --env-file=.env.local tests/e2e/flow.mjs",
     "test:stress": "node --env-file=.env.local tests/e2e/stress.mjs",
     "test:moitinh": "node --env-file=.env.local tests/e2e/moitinh.mjs"
   },

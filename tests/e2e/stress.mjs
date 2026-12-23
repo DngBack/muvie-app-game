@@ -68,12 +68,23 @@ async function login(email, password) {
 const userIds = [];
 async function makeDm(i) {
   const email = `stress-${i}-${tag}@muvie.test`, password = `S-${randomBytes(8).toString("hex")}`;
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error) throw error;
-  userIds.push(data.user.id);
-  const p = await admin.from("profiles").insert({ id: data.user.id, display_name: `${PREFIX} ${i}`, role: "dm", active: true });
+  // Idempotent khi mạng chập chờn: nếu phản hồi bị mất mà tài khoản đã được tạo thì dùng lại, không để lại tài khoản mồ côi.
+  let id = null;
+  for (let attempt = 0; attempt < 5 && !id; attempt++) {
+    try {
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (data?.user) id = data.user.id; else if (error && attempt === 4) throw error;
+    } catch (e) { if (attempt === 4) throw e; }
+    if (!id) {
+      await new Promise((r) => setTimeout(r, 1200));
+      try { id = (await admin.auth.admin.listUsers({ perPage: 200 })).data?.users.find((u) => u.email === email)?.id ?? null; } catch { /* thử lại */ }
+    }
+  }
+  if (!id) throw new Error("không tạo được tài khoản tạm");
+  userIds.push(id);
+  const p = await admin.from("profiles").upsert({ id, display_name: `${PREFIX} ${i}`, role: "dm", active: true });
   if (p.error) throw p.error;
-  return { id: data.user.id, cookie: await login(email, password) };
+  return { id, cookie: await login(email, password) };
 }
 
 // ---------------------------------------------------------------- chạy
