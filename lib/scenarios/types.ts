@@ -52,6 +52,8 @@ export interface ScenarioEngine<S = any> {
   remove?(state: S, seat: string, ctx: EngineContext): void;
   view(state: S, viewer: Viewer, ctx: EngineContext): unknown;
   act(state: S, viewer: Viewer, name: string, args: any, ctx: EngineContext): ActResult | void;
+  /** Giới hạn tần suất theo thiết bị người chơi cho từng thao tác (DM không bị giới hạn). Quá mức → 429 RATE_LIMITED. */
+  limits?: Record<string, { max: number; windowMs: number }>;
   /** Thao tác không cần đăng nhập (vd. bạn bè trợ lực). */
   publicAct?(state: S, name: string, args: any, ctx: EngineContext): ActResult | void;
   status(state: S): RoomStatus;

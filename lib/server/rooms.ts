@@ -45,10 +45,15 @@ function engineOf(room: { scenario_id: string }): ScenarioEngine {
 const validCode = (code: string) => /^\d{8}$/.test(code);
 
 export function createRoomService(store: Store) {
+  /** mã phòng → kịch bản (không đổi suốt đời phòng); để áp giới hạn tần suất mà không tốn thêm truy vấn. */
+  const scenarioOf = new Map<string, string>();
+
   async function load(code: string) {
     if (!validCode(code)) fail("Mã phòng cần gồm 8 chữ số.", 400);
     const room = await store.getRoom(code);
     if (!room) fail("Không tìm thấy phòng. Kiểm tra lại mã phòng.", 404, "ROOM_NOT_FOUND");
+    if (scenarioOf.size > 5000) scenarioOf.clear();
+    scenarioOf.set(code, room!.scenario_id);
     return room!;
   }
 
@@ -85,6 +90,25 @@ export function createRoomService(store: Store) {
     }
     fail("Phòng đang có nhiều thao tác cùng lúc. Vui lòng thử lại.", 409, "BUSY");
     throw new Error("unreachable");
+  }
+
+  /**
+   * Giới hạn tần suất trong bộ nhớ, theo (phòng, thao tác, thiết bị). Chạy TRƯỚC hàng đợi ghi nên spam không làm nghẽn phòng.
+   * Mỗi instance đếm riêng (Vercel nhiều instance → giới hạn thực tế lỏng hơn, đủ để chặn dò đáp án tự động).
+   */
+  const hits = new Map<string, number[]>();
+  function throttle(code: string, name: string, token: string, rule: { max: number; windowMs: number }) {
+    const now = Date.now();
+    if (hits.size > 5000) for (const [k, v] of hits) if (now - v[v.length - 1] > 120_000) hits.delete(k);
+    const key = `${code}:${name}:${hashToken(token)}`;
+    const recent = (hits.get(key) ?? []).filter((t) => now - t < rule.windowMs);
+    if (recent.length >= rule.max) {
+      hits.set(key, recent);
+      const wait = Math.max(1, Math.ceil((rule.windowMs - (now - recent[0])) / 1000));
+      fail(`Bạn thử quá nhanh. Hãy đợi khoảng ${wait} giây rồi thử lại.`, 429, "RATE_LIMITED");
+    }
+    recent.push(now);
+    hits.set(key, recent);
   }
 
   function buildView(room: RoomRow, seats: SeatRow[], viewer: Viewer) {
@@ -178,6 +202,12 @@ export function createRoomService(store: Store) {
 
     async act(code: string, caller: Caller, name: string, args: any) {
       if (typeof name !== "string" || !name || name.length > 60) fail("Thao tác không hợp lệ.", 400);
+      if (caller.token) {
+        // Lần đầu một phòng xuất hiện ở instance này chưa biết kịch bản → chưa giới hạn; từ lần sau (sau load) thì có.
+        const sid = scenarioOf.get(code);
+        const rule = sid ? getEngine(sid)?.limits?.[name] : undefined;
+        if (rule) throttle(code, name, caller.token, rule);
+      }
       let viewer: Viewer = { kind: "dm" };
       const out = await mutate(code, (room, seats, engine) => {
         viewer = identify(room, seats, caller);

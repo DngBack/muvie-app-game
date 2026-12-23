@@ -142,7 +142,7 @@ test("ganhhatohop: fan khởi điểm, trợ lực công khai, online lấy từ
   await rejects(svc.act(code, { dm: dmA }, "room.remove", { seat }), 409, /Giải phóng/);
 });
 
-test("moitinh: đủ 6 người mở chat, tiến độ chỉ mình thấy, chấm đáp án không ghi phòng", async () => {
+test("moitinh: đủ 6 người mở chat, tiến độ chỉ mình thấy, chấm sai không ghi phòng, chấm đúng server ghi cờ", async () => {
   const { svc, store } = setup();
   const { code } = await svc.createRoom(dmA, "moitinh");
   const tokens: string[] = [];
@@ -150,17 +150,21 @@ test("moitinh: đủ 6 người mở chat, tiến độ chỉ mình thấy, ch�
   const dm: any = await svc.view(code, { dm: dmA });
   assert.equal(dm.view.room.stage.chat, true);
   assert.equal(dm.status, "playing");
+  // name_ok là cờ do server cấp khi chấm đúng: người chơi tự gửi thì bị bỏ (chi tiết: tests/moitinh.test.ts)
   await svc.act(code, { token: tokens[0] }, "save_progress", { patch: { name_ok: true, name_attempts: 2, "bad key!": 1 } });
   const p1: any = await svc.view(code, { token: tokens[0] });
-  assert.deepEqual(p1.view.players.find((p: any) => p.slot === 1).progress, { name_ok: true, name_attempts: 2 });
+  assert.deepEqual(p1.view.players.find((p: any) => p.slot === 1).progress, { name_attempts: 2 });
   const p2: any = await svc.view(code, { token: tokens[1] });
   assert.deepEqual(p2.view.players.find((p: any) => p.slot === 1).progress, {}, "không thấy tiến độ người khác");
   const v = store.rooms.get(dm.roomId)!.version;
   const wrong: any = await svc.act(code, { token: tokens[0] }, "check", { kind: "l1", slot: 1, answer: "sai" });
   assert.deepEqual(wrong.result, { ok: false });
+  assert.equal(store.rooms.get(dm.roomId)!.version, v, "chấm sai không ghi phòng");
   const right: any = await svc.act(code, { token: tokens[0] }, "check", { kind: "l1", slot: 1, answer: "ma tieu quan" });
   assert.deepEqual(right.result, { ok: true });
-  assert.equal(store.rooms.get(dm.roomId)!.version, v, "chấm đáp án không ghi phòng");
+  assert.equal(store.rooms.get(dm.roomId)!.version, v + 1, "đáp án đúng lần đầu: server ghi cờ name_ok (1 lần ghi)");
+  const p1b: any = await svc.view(code, { token: tokens[0] });
+  assert.equal(p1b.view.players.find((p: any) => p.slot === 1).progress.name_ok, true);
   await rejects(svc.act(code, { token: tokens[0] }, "update_room", { patch: { ending: "off" } }), 403);
   await svc.act(code, { dm: dmA }, "update_room", { patch: { closed_at: new Date().toISOString() } });
   assert.equal((await svc.hub(code, dmA)).status, "ended");
