@@ -117,7 +117,13 @@ export const moitinh: ScenarioEngine<MoitinhState> = {
           if (!Number.isInteger(n) || n < 0 || n > 1000) fail("Bước kịch bản không hợp lệ.", 400);
           state.script_step = n;
         }
-        if ("closed_at" in p) state.closed_at = p.closed_at ? new Date(p.closed_at).toISOString() : null;
+        if ("closed_at" in p) {
+          if (p.closed_at) {
+            const at = new Date(p.closed_at);
+            if (Number.isNaN(at.getTime())) fail("Thời điểm đóng phòng không hợp lệ.", 400);
+            state.closed_at = at.toISOString();
+          } else state.closed_at = null;
+        }
         if ("name" in p) state.name = p.name ? String(p.name).slice(0, 80) : null;
         return;
       }

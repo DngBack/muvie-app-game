@@ -13,7 +13,8 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   ended: { label: "Đã kết thúc", cls: "bg-parchment/5 text-parchment-muted" },
 };
 
-export const fmtTime = (iso: string) => new Date(iso).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+/** Cố định múi giờ: server (UTC) và trình duyệt phải ra cùng một chuỗi, nếu không React báo lỗi hydration (#418). */
+export const fmtTime = (iso: string) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
 
 export function Dashboard({ scenarios, initialRooms, isAdmin }: { scenarios: ScenarioCardData[]; initialRooms: RoomSummary[]; isAdmin: boolean }) {
   const router = useRouter();

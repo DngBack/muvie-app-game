@@ -166,6 +166,9 @@ test("moitinh: đủ 6 người mở chat, tiến độ chỉ mình thấy, ch�
   assert.equal((await svc.hub(code, dmA)).status, "ended");
   await svc.act(code, { dm: dmA }, "update_room", { patch: { closed_at: null } });
   assert.equal((await svc.hub(code, dmA)).status, "playing", "DM mở lại phòng");
+  // closed_at sai định dạng: 400 (không phải 500) và phòng giữ nguyên
+  for (const bad of ["not-a-date", "2026-13-45", {}]) await rejects(svc.act(code, { dm: dmA }, "update_room", { patch: { closed_at: bad } }), 400);
+  assert.equal((await svc.hub(code, dmA)).status, "playing", "closed_at sai không làm đổi phòng");
 });
 
 test("ghi đồng thời: không mất thao tác nào", async () => {
