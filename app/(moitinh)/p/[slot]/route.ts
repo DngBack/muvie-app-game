@@ -5,7 +5,7 @@
 export async function GET(_req: Request, { params }: { params: Promise<{ slot: string }> }) {
   const { slot } = await params;
   const n = /^[1-6]$/.test(slot) ? slot : "";
-  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thiên Hy Niên 2.0</title>
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mối Tình Thiên Niên Kỷ</title>
 <script>
 (function(){
   var all = {}; try { all = JSON.parse(localStorage.getItem("muvie.player.sessions") || "{}"); } catch (e) {}
