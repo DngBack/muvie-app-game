@@ -89,3 +89,63 @@ test('Bản tin 10–21 giữ đủ ảnh đính kèm, và mọi file ảnh đ�
   assert.ok(!existsSync('public/g/bouquet/story/three-year'),'thư mục ảnh Weibo tiếng Trung phải được xóa');
   for(let n=1;n<=9;n++)assert.equal(posts.find((x:any)=>x.number===n).image,undefined,`#${n} không có ảnh`);
 });
+
+// ---- Bình luận bài viết ----
+import {bouquet,commentsOf} from '../lib/scenarios/bouquet/engine';
+const ctx:any={code:'12345678',roomId:'r',title:null,createdAt:0,seats:[]};
+const act=(r:any,who:string,name:string,args:any={})=>bouquet.act(r,who==='dm'?{kind:'dm'}:{kind:'player',seat:who},name,args,ctx) as any;
+
+test('Bình luận: người chơi và DM đều bình luận được bài đã mở; bài chưa mở hoặc không có thì từ chối',()=>{
+  const {r,keys}=setup();mutate(r,'dm','stage',{stage:1});
+  const a=act(r,keys[roles[0].id],'comment',{id:'story-1',text:'  Hay quá!  '});
+  assert.equal(a.result.comment.text,'Hay quá!','cắt khoảng trắng thừa');
+  assert.equal(a.result.comment.author,roles[0].name);
+  act(r,'dm','comment',{id:'story-1',text:'Ê-kíp xin chào'});
+  assert.deepEqual(commentsOf(r)['story-1'].map((c:any)=>c.author),[roles[0].name,'Ê-kíp Muvie'],'theo thứ tự gửi, DM hiện là Ê-kíp Muvie');
+  assert.throws(()=>act(r,keys[roles[0].id],'comment',{id:'story-10',text:'x'}),/Không tìm thấy bài viết/,'bài chưa mở (mốc 5)');
+  assert.throws(()=>act(r,keys[roles[0].id],'comment',{id:'không-có',text:'x'}),/Không tìm thấy bài viết/);
+});
+
+test('Bình luận: chỉ nhận 1–300 ký tự, tối đa 200 bình luận mỗi bài, phòng đóng thì không bình luận được',()=>{
+  const {r,keys}=setup();mutate(r,'dm','stage',{stage:1});const k=keys[roles[0].id];
+  for(const bad of ['','   ','x'.repeat(301),undefined,null])assert.throws(()=>act(r,k,'comment',{id:'story-1',text:bad}),/1 đến 300/);
+  assert.doesNotThrow(()=>act(r,k,'comment',{id:'story-1',text:'x'.repeat(300)}));
+  for(let i=0;i<199;i++)act(r,k,'comment',{id:'story-1',text:'n'+i});
+  assert.throws(()=>act(r,k,'comment',{id:'story-1',text:'thừa'}),/đủ bình luận/);
+  mutate(r,'dm','close');
+  assert.throws(()=>act(r,k,'comment',{id:'story-2',text:'sau khi đóng'}),/kết thúc/);
+});
+
+test('Bình luận: xóa — chủ bình luận và DM xóa được, người khác thì không',()=>{
+  const {r,keys}=setup();mutate(r,'dm','stage',{stage:1});const a=keys[roles[0].id],b=keys[roles[1].id];
+  const c1=act(r,a,'comment',{id:'story-1',text:'của A'}).result.comment.id,c2=act(r,a,'comment',{id:'story-1',text:'của A nữa'}).result.comment.id;
+  assert.throws(()=>act(r,b,'comment-delete',{id:'story-1',commentId:c1}),/chỉ xóa được bình luận của mình/);
+  act(r,a,'comment-delete',{id:'story-1',commentId:c1});
+  act(r,'dm','comment-delete',{id:'story-1',commentId:c2});
+  assert.deepEqual(commentsOf(r)['story-1'],[]);
+  assert.throws(()=>act(r,a,'comment-delete',{id:'story-1',commentId:c1}),/Không tìm thấy bình luận/);
+});
+
+test('Bình luận: KHÔNG nằm trong view (không tự đổi bảng tin), lấy riêng bằng thao tác "comments" chỉ-đọc',()=>{
+  const {r,keys}=setup();mutate(r,'dm','stage',{stage:1});act(r,keys[roles[0].id],'comment',{id:'story-1',text:'bí mật'});
+  for(const who of ['dm',keys[roles[1].id]])assert.ok(!JSON.stringify(view(r,who)).includes('bí mật'),'bình luận lọt vào view live');
+  const v0=r.version;const out=act(r,keys[roles[1].id],'comments');
+  assert.equal(out.changed,false,'đọc bình luận không được ghi phòng');
+  assert.equal(r.version,v0);
+  assert.equal(out.result.comments['story-1'][0].text,'bí mật');
+});
+
+test('Bình luận: tên tác giả đổi sang tên thật từ mốc 2, giống các bài viết',()=>{
+  const {r,keys}=setup();mutate(r,'dm','stage',{stage:1});const who=roles[1];       // Lý Trạch Viễn (tên giả) = Tống Bạc Giản (thật)
+  act(r,keys[who.id],'comment',{id:'story-1',text:'x'});
+  assert.equal(commentsOf(r)['story-1'][0].author,who.name);
+  mutate(r,'dm','stage',{stage:2});
+  assert.equal(commentsOf(r)['story-1'][0].author,who.trueName);
+});
+
+test('Bình luận: phòng cũ chưa có trường comments vẫn chạy bình thường',()=>{
+  const {r,keys}=setup();mutate(r,'dm','stage',{stage:1});delete (r as any).comments;
+  assert.deepEqual(commentsOf(r),{});
+  assert.doesNotThrow(()=>act(r,keys[roles[0].id],'comment',{id:'story-1',text:'ổn'}));
+  assert.equal(commentsOf(r)['story-1'].length,1);
+});
