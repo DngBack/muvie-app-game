@@ -77,9 +77,15 @@ test('Bảng tin: ở mốc 1 chỉ có bản tin #6 → #1, chưa có cảm ngh
   assert.deepEqual(labels(r,keys[roles[0].id]),['#6','#5','#4','#3','#2','#1']);
 });
 
-test('Bản tin kèm ảnh có chữ Hán (11, 14, 15, 16) không còn ảnh; các ảnh còn lại đều tồn tại',()=>{
+test('Bản tin 10–21 giữ đủ ảnh đính kèm, và mọi file ảnh đều tồn tại (popup ảnh Weibo đã bỏ)',async()=>{
+  const {existsSync}=await import('node:fs');
   const {r,keys}=playedTo5();
   const posts=view(r,keys[roles[0].id]).posts.filter((p:any)=>p.number);
-  for(const n of [11,14,15,16])assert.equal(posts.find((p:any)=>p.number===n).image,undefined,`#${n} còn ảnh`);
-  for(const n of [10,12,13,17,18,19,20,21])assert.ok(posts.find((p:any)=>p.number===n).image,`#${n} mất ảnh`);
+  for(let n=10;n<=21;n++){
+    const p=posts.find((x:any)=>x.number===n);
+    assert.ok(p.image,`#${n} mất ảnh`);
+    assert.ok(existsSync('public'+p.image),`thiếu file ${p.image}`);
+  }
+  assert.ok(!existsSync('public/g/bouquet/story/three-year'),'thư mục ảnh Weibo tiếng Trung phải được xóa');
+  for(let n=1;n<=9;n++)assert.equal(posts.find((x:any)=>x.number===n).image,undefined,`#${n} không có ảnh`);
 });
