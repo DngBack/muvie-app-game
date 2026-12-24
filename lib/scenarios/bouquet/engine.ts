@@ -38,11 +38,32 @@ export function rank(balances: number[]) {
   });
 }
 
+/**
+ * Bảng tin gồm HAI phần tách bạch, xếp theo quy tắc cố định (không phụ thuộc ai gửi trước; mọi người thấy cùng một thứ tự):
+ *  1. "news"  — bản tin của game và ảnh chung của chương trình, theo mốc: mốc mới nhất ở trên; trong mốc, số lớn trước.
+ *               Bản tin thuộc mốc mở nó (`unlock`); ảnh chung thuộc mốc 4.
+ *  2. "reflection" — cảm nghĩ của người chơi, ở DƯỚI CÙNG: theo lượt viết (lượt 3 → 2 → 1), trong lượt xếp theo cặp đôi (seatOrder).
+ * Mỗi bài trả kèm `section` và `group` (mốc cho news, số lượt cho reflection) để giao diện chia nhóm có tiêu đề.
+ */
+// Thứ tự nhân vật khi hiển thị: theo từng cặp đôi, đúng như danh sách `pairs` (Lâm Vũ & Lý Trạch Viễn, Diệp Tiêu Tiêu & Tống Bạc Giản, ...),
+// tra bằng TÊN THẬT vì từ mốc 2 giao diện hiện tên thật (mã ghế là danh tính giả nên xếp theo mã ghế sẽ trông rời rạc).
+const castNames = (data.pairs as string[]).flatMap((p) => p.split(" & "));
+const seatOrder: Record<string, number> = Object.fromEntries(roles.map((r) => { const i = castNames.indexOf(r.trueName || r.name); return [r.id, i < 0 ? 99 : i]; }));
+export function feed(room: BouquetState): any[] {
+  const news = [...story.filter((p) => p.unlock <= room.stage), ...room.posts.filter((p) => !p.slot)]
+    .map((p) => ({ ...p, section: "news", group: p.unlock ?? 4 }))
+    .sort((a, b) => b.group - a.group || (b.number ?? 0) - (a.number ?? 0));
+  const reflections = room.posts.filter((p) => p.slot)
+    .map((p) => ({ ...p, section: "reflection", group: p.slot }))
+    .sort((a, b) => b.group - a.group || (seatOrder[a.role] ?? 99) - (seatOrder[b.role] ?? 99) || a.at - b.at);
+  return [...news, ...reflections];
+}
+
 export function view(room: BouquetState, who: Who) {
   const r: any = { ...room };
   delete r.likes;
   r.players = Object.fromEntries(Object.entries(room.players).map(([id, p]) => [id, { name: p.name, joined: p.joined }]));
-  r.posts = [...story.filter((p) => p.unlock <= room.stage), ...room.posts].map((p) => ({
+  r.posts = feed(room).map((p) => ({
     ...p,
     author: p.role ? displayName(roles.find((x) => x.id === p.role), room.stage) : p.author,
     likes: (room.likes[p.id] || []).length,
