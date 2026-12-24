@@ -20,6 +20,8 @@ export function createState(code: string) {
     code, created: Date.now(), closed: false, stage: 0, pairingVersion: 2,
     players: {} as Record<string, { name: string; joined: number }>,
     posts: [] as any[], likes: {} as Record<string, string[]>,
+    /** Bình luận theo id bài viết. KHÔNG nằm trong view (xem `comments` ở dưới): chỉ tải khi mở trang, không tự cập nhật cho người khác. */
+    comments: {} as Record<string, { id: string; role: string; text: string; at: number }[]>,
     balances: [100000, 100000, 100000], round: 0,
     answers: {} as Record<number, Record<string, number[]>>,
     settlements: [] as any[], shopping: {} as Record<string, any>, shopStart: null as number | null,
@@ -59,9 +61,18 @@ export function feed(room: BouquetState): any[] {
   return [...news, ...reflections];
 }
 
+const COMMENT_MAX = 300, COMMENTS_PER_POST = 200;
+const postExists = (r: BouquetState, id: unknown) => story.filter((p) => p.unlock <= r.stage).concat(r.posts).some((p) => p.id === id);
+const commentAuthor = (role: string, stage: number) => (role === "dm" ? "Ê-kíp Muvie" : displayName(roles.find((x) => x.id === role), stage));
+/** Toàn bộ bình luận, kèm tên hiển thị hiện tại (đổi sang tên thật từ mốc 2 như các bài viết). */
+export function commentsOf(r: BouquetState) {
+  return Object.fromEntries(Object.entries(r.comments || {}).map(([postId, list]) => [postId, list.map((c) => ({ id: c.id, role: c.role, author: commentAuthor(c.role, r.stage), text: c.text }))]));
+}
+
 export function view(room: BouquetState, who: Who) {
   const r: any = { ...room };
   delete r.likes;
+  delete r.comments; // bình luận lấy riêng bằng thao tác `comments`, để bình luận mới không làm bảng tin tự đổi
   r.players = Object.fromEntries(Object.entries(room.players).map(([id, p]) => [id, { name: p.name, joined: p.joined }]));
   r.posts = feed(room).map((p) => ({
     ...p,
@@ -133,6 +144,23 @@ export function mutate(r: BouquetState, who: Who, action: string, data: any = {}
       if (!story.filter((p) => p.unlock <= r.stage).concat(r.posts).some((p) => p.id === data.id)) fail("Không tìm thấy bài viết.");
       const a = r.likes[data.id] || [];
       r.likes[data.id] = a.includes(who) ? a.filter((x) => x !== who) : [...a, who];
+      break;
+    }
+    case "comment": {
+      if (!postExists(r, data.id)) fail("Không tìm thấy bài viết.");
+      const text = String(data.text || "").trim();
+      if (!text || text.length > COMMENT_MAX) fail(`Bình luận cần từ 1 đến ${COMMENT_MAX} ký tự.`);
+      const list = ((r.comments ||= {})[data.id] ||= []);
+      if (list.length >= COMMENTS_PER_POST) fail("Bài viết này đã đủ bình luận.");
+      list.push({ id: crypto.randomUUID(), role: who, text, at: Date.now() });
+      break;
+    }
+    case "comment-delete": {
+      const list = r.comments?.[data.id] || [];
+      const c = list.find((x) => x.id === data.commentId);
+      if (!c) fail("Không tìm thấy bình luận.");
+      if (who !== "dm" && c!.role !== who) fail("Bạn chỉ xóa được bình luận của mình.", 403);
+      r.comments[data.id] = list.filter((x) => x.id !== data.commentId);
       break;
     }
     case "choose": {
@@ -220,7 +248,17 @@ export const bouquet: ScenarioEngine<BouquetState> = {
     state.version++;
   },
   view: (state, viewer) => view(state, whoOf(viewer)),
-  act(state, viewer, name, args) { mutate(state, whoOf(viewer), name, args); },
+  act(state, viewer, name, args) {
+    // Đọc bình luận: chỉ đọc, không ghi phòng (không tăng version → không phát tín hiệu Realtime cho ai).
+    if (name === "comments") return { result: { comments: commentsOf(state) }, changed: false };
+    mutate(state, whoOf(viewer), name, args);
+    if (name === "comment") {
+      const mine = state.comments[args.id].at(-1)!;
+      return { result: { comment: { id: mine.id, role: mine.role, author: commentAuthor(mine.role, state.stage), text: mine.text } } };
+    }
+  },
+  /** Giới hạn tần suất bình luận theo thiết bị (chống spam). */
+  limits: { comment: { max: 12, windowMs: 60_000 } },
   status: (s) => (s.closed ? "ended" : s.stage > 0 ? "playing" : "lobby"),
   end(s) { if (!s.closed) { s.closed = true; log(s, "Kết thúc phòng"); s.version++; } },
 };
