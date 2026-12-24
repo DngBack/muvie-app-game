@@ -15,59 +15,71 @@ test('Mua nhanh chốt danh sách chọn cục bộ trong một lần gửi',()=
 test('Xếp hạng: dương ít nhất thắng; âm ít nhất khi tất cả âm; đồng hạng',()=>{assert.deepEqual(rank([100,20,-1]).map((p:any)=>p.pair),[1,0,2]);assert.deepEqual(rank([-100,-20,-1]).map((p:any)=>p.pair),[2,1,0]);assert.equal(rank([0,2,3])[0].pair,1);assert.equal(rank([20,20,100])[0].balance,20);});
 test('Phòng đóng chặn ghi, vẫn xem và không lộ token trong xuất phòng',()=>{const {r,keys}=setup();mutate(r,'dm','close');assert.throws(()=>mutate(r,keys[roles[0].id],'like',{id:'story-1'}));assert.throws(()=>join(r,'sai','tên'));assert.equal(view(r,'dm').closed,true);});
 
-// ---- Bảng tin: một dòng thời gian duy nhất, mới nhất ở trên (giao diện lật ngược mảng từ cũ → mới) ----
-import {mock} from 'node:test';
+// ---- Bảng tin: bản tin của game theo mốc (mới nhất ở trên), cảm nghĩ người chơi tách riêng ở DƯỚI CÙNG ----
 const labels=(r:any,who:string)=>view(r,who).posts.map((p:any)=>p.number?`#${p.number}`:p.id==='official'?'official':`L${p.slot}:${p.role}`);
-const tick=(ms=10)=>mock.timers.tick(ms);
+// Thứ tự hiển thị theo cặp đôi (tên thật): Lâm Vũ, Lý Trạch Viễn | Diệp Tiêu Tiêu, Tống Bạc Giản | Ôn Ấu Vi, Kiều Dã
+// = mã ghế lam-vu, kieu-da | diep-tieu-tieu, ly-trach-vien | on-au-vi, tong-bac-gian
+const cast=['lam-vu','kieu-da','diep-tieu-tieu','ly-trach-vien','on-au-vi','tong-bac-gian'];
 
-test('Bảng tin: bản tin mở ở mốc 5 nằm SAU (mới hơn) cảm nghĩ viết ở mốc 2 và 4, không bị chôn dưới chúng',()=>{
-  mock.timers.enable({apis:['Date'],now:1_000_000});
-  try{
-    const {r,keys}=setup();const a=roles[0].id,b=roles[1].id;
-    tick();mutate(r,'dm','stage',{stage:1});tick();mutate(r,'dm','stage',{stage:2});
-    tick();mutate(r,keys[a],'post',{text:'lượt 1'});
-    tick();mutate(r,'dm','stage',{stage:3});r.settlements=[1,2,3,4,5];r.round=4;
-    tick();mutate(r,'dm','stage',{stage:4});
-    tick();mutate(r,keys[b],'post',{text:'lượt 2'});
-    tick();mutate(r,'dm','stage',{stage:5});
-    tick();mutate(r,keys[a],'post',{text:'lượt 3'});
-    const order=labels(r,keys[a]);                       // từ cũ → mới
-    const idx=(l:string)=>order.indexOf(l);
-    assert.ok(idx('#6')<idx(`L1:${a}`),'bản tin 1–6 (mở ở mốc 1) cũ hơn cảm nghĩ lượt 1');
-    assert.ok(idx('#7')<idx(`L1:${a}`)&&idx('#9')<idx(`L1:${a}`),'bản tin 7–9 (mở ở mốc 2) cũ hơn cảm nghĩ lượt 1 viết sau đó');
-    assert.ok(idx(`L2:${b}`)<idx('#10'),'cảm nghĩ lượt 2 (mốc 4) cũ hơn bản tin 10–21 (mở ở mốc 5)');
-    assert.ok(idx('#21')<idx(`L3:${a}`),'bản tin 10–21 cũ hơn cảm nghĩ lượt 3 viết sau khi mở');
-    assert.deepEqual(order.filter((l:string)=>l.startsWith('#')),Array.from({length:21},(_,i)=>`#${i+1}`),'bản tin luôn theo số thứ tự tăng dần (lật ngược thì #21 ở trên)');
-  }finally{mock.timers.reset()}
+/** Một buổi chơi mẫu tới mốc 5. Cảm nghĩ cố tình gửi theo thứ tự KHÁC thứ tự nhân vật để thấy bảng tin không theo ai gửi trước. */
+function playedTo5(){
+  const {r,keys}=setup();
+  mutate(r,'dm','stage',{stage:1});mutate(r,'dm','stage',{stage:2});
+  [roles[4],roles[1],roles[0]].forEach((p:any)=>mutate(r,keys[p.id],'post',{text:'lượt 1 '+p.id}));
+  r.stage=3;r.settlements=[1,2,3,4,5];r.round=4;
+  mutate(r,'dm','stage',{stage:4});
+  mutate(r,'dm','official',{image:'data:image/png;base64,AAAA'});
+  [roles[3],roles[0]].forEach((p:any)=>mutate(r,keys[p.id],'post',{text:'lượt 2 '+p.id}));
+  mutate(r,'dm','stage',{stage:5});
+  [roles[5],roles[2]].forEach((p:any)=>mutate(r,keys[p.id],'post',{text:'lượt 3 '+p.id}));
+  return {r,keys};
+}
+
+test('Bảng tin: bản tin của game ở trên (mốc mới trước, số lớn trước), ảnh chung ở mốc 4',()=>{
+  const {r,keys}=playedTo5();
+  const news=labels(r,keys[roles[0].id]).filter((l:string)=>!l.startsWith('L'));
+  const expected=[...Array.from({length:12},(_,i)=>`#${21-i}`),'official','#9','#8','#7','#6','#5','#4','#3','#2','#1'];
+  assert.deepEqual(news,expected);
 });
 
-test('Bảng tin: mọi người (DM và người chơi) thấy cùng một thứ tự',()=>{
-  mock.timers.enable({apis:['Date'],now:1_000_000});
-  try{
-    const {r,keys}=setup();tick();mutate(r,'dm','stage',{stage:1});tick();mutate(r,'dm','stage',{stage:2});
-    roles.forEach((p:any)=>{tick();mutate(r,keys[p.id],'post',{text:'x '+p.id})});
-    const dm=labels(r,'dm');
-    for(const p of roles)assert.deepEqual(labels(r,keys[p.id]),dm,'thứ tự khác nhau giữa các người xem');
-  }finally{mock.timers.reset()}
+test('Bảng tin: cảm nghĩ nằm ở DƯỚI CÙNG, sau mọi bản tin của game; lượt mới trước, trong lượt theo thứ tự nhân vật',()=>{
+  const {r,keys}=playedTo5();
+  const order=labels(r,keys[roles[0].id]);
+  const firstReflection=order.findIndex((l:string)=>l.startsWith('L'));
+  assert.ok(firstReflection>0&&order.slice(firstReflection).every((l:string)=>l.startsWith('L')),'sau cảm nghĩ đầu tiên không được còn bản tin nào');
+  assert.deepEqual(order.slice(firstReflection),[
+    `L3:${cast[1]}`,`L3:${cast[2]}`,              // lượt 3: Lý Trạch Viễn (seat kieu-da) rồi Diệp Tiêu Tiêu, dù gửi ngược lại
+    `L2:${cast[0]}`,`L2:${cast[5]}`,              // lượt 2: Lâm Vũ rồi Kiều Dã (seat tong-bac-gian), dù Kiều Dã gửi trước
+    `L1:${cast[0]}`,`L1:${cast[3]}`,`L1:${cast[4]}`,  // lượt 1: Lâm Vũ, Tống Bạc Giản (seat ly-trach-vien), Ôn Ấu Vi
+  ]);
 });
 
-test('Bảng tin: ảnh chung đăng lại thì nằm ở vị trí mới nhất; view không lộ stageAt',()=>{
-  mock.timers.enable({apis:['Date'],now:1_000_000});
-  try{
-    const {r,keys}=setup();r.stage=3;r.settlements=[1,2,3,4,5];
-    tick();mutate(r,'dm','stage',{stage:4});
-    tick();mutate(r,'dm','official',{image:'data:image/png;base64,AAAA'});
-    tick();mutate(r,'dm','stage',{stage:5});tick();mutate(r,keys[roles[0].id],'post',{text:'lượt 3'});
-    assert.ok(!('stageAt' in view(r,'dm')),'không gửi stageAt xuống trình duyệt');
-    assert.ok(labels(r,'dm').indexOf('official')<labels(r,'dm').indexOf('#10'),'ảnh chung (mốc 4) cũ hơn bản tin mở ở mốc 5');
-  }finally{mock.timers.reset()}
+test('Bảng tin: mỗi bài kèm section/group đúng để chia nhóm; DM và mọi người chơi thấy y hệt nhau',()=>{
+  const {r,keys}=playedTo5();
+  const dm=view(r,'dm').posts;
+  for(const p of dm){
+    if(p.number)assert.deepEqual([p.section,p.group],['news',p.unlock]);
+    else if(p.id==='official')assert.deepEqual([p.section,p.group],['news',4]);
+    else assert.deepEqual([p.section,p.group],['reflection',p.slot]);
+  }
+  for(const p of roles)assert.deepEqual(labels(r,keys[p.id]),labels(r,'dm'),'thứ tự khác nhau giữa các người xem');
+  assert.ok(!('stageAt' in view(r,'dm')));
 });
 
-test('Bảng tin: phòng cũ chưa có stageAt vẫn xem được, bản tin xếp trước (cũ hơn) bài người chơi như trước',()=>{
-  const {r,keys}=setup();mutate(r,'dm','stage',{stage:1});mutate(r,'dm','stage',{stage:2});
-  mutate(r,keys[roles[0].id],'post',{text:'cũ'});
-  delete (r as any).stageAt;                       // mô phỏng dữ liệu phòng tạo trước khi có stageAt
-  const order=labels(r,'dm');
-  assert.deepEqual(order.slice(0,9),Array.from({length:9},(_,i)=>`#${i+1}`));
-  assert.equal(order[9],`L1:${roles[0].id}`);
+test('Bảng tin: thứ tự không phụ thuộc giờ gửi — gửi ngược chiều thì kết quả vẫn y hệt',()=>{
+  const build=(order:number[])=>{const {r,keys}=setup();mutate(r,'dm','stage',{stage:1});mutate(r,'dm','stage',{stage:2});order.forEach(i=>mutate(r,keys[roles[i].id],'post',{text:'x'+i}));return labels(r,'dm')};
+  assert.deepEqual(build([0,1,2,3,4,5]),build([5,4,3,2,1,0]));
+  assert.deepEqual(build([2,0,5,1,4,3]),build([0,1,2,3,4,5]));
+});
+
+test('Bảng tin: ở mốc 1 chỉ có bản tin #6 → #1, chưa có cảm nghĩ',()=>{
+  const {r,keys}=setup();mutate(r,'dm','stage',{stage:1});
+  assert.deepEqual(labels(r,keys[roles[0].id]),['#6','#5','#4','#3','#2','#1']);
+});
+
+test('Bản tin kèm ảnh có chữ Hán (11, 14, 15, 16) không còn ảnh; các ảnh còn lại đều tồn tại',()=>{
+  const {r,keys}=playedTo5();
+  const posts=view(r,keys[roles[0].id]).posts.filter((p:any)=>p.number);
+  for(const n of [11,14,15,16])assert.equal(posts.find((p:any)=>p.number===n).image,undefined,`#${n} còn ảnh`);
+  for(const n of [10,12,13,17,18,19,20,21])assert.ok(posts.find((p:any)=>p.number===n).image,`#${n} mất ảnh`);
 });
